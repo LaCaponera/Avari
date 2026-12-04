@@ -1,6 +1,8 @@
 # AVARI: project context (handoff for a new chat)
 
-Last updated: 2026-12-03. Paste this file into a new chat to give it the full picture.
+Last updated: 2026-12-04. Paste this file into a new chat to give it the full picture.
+
+> **2026-12-04 update:** the API moved from MongoDB to **PostgreSQL** (3NF, migrations, OpenAPI contract), security was hardened (cookie sessions, ownership middleware, red team), the web gained an owner panel (`/admin`), and the app became MVVM + offline-first with an encrypted local store. Sections below are updated; the rubric is `docs/RUBRIC.md`, the reasons `docs/DECISIONS.md`, the live defense `docs/DEFENSE.md`.
 
 ## 1. What this is
 
@@ -49,14 +51,14 @@ New garment / Inventory / Orders      Home / Catalog / Item / Reserve / Order
         └──────────────┬─────────────────────┘
                Express API (serves web/dist in production)
                │            │             │
-        MongoDB Atlas   Cloudinary    Instagram Graph API (optional)
+        PostgreSQL (Neon)  Cloudinary  Instagram Graph API (optional)
 ```
 
 | Folder | Stack |
 |---|---|
-| `api/` | Node 22, Express 5, Mongoose 8, JWT, multer, Cloudinary. Tests use supertest with mongodb-memory-server. |
+| `api/` | Node 22, Express 5, PostgreSQL via `pg` (raw parameterized SQL, numbered atomic migrations), bcryptjs, JWT (HttpOnly cookie for web, Keychain token for mobile), multer, Cloudinary, custom security middleware. Tests: supertest + PGlite (real PostgreSQL in WASM), OpenAPI contract test, `npm run redteam`. |
 | `web/` | React 19, Vite 8, react-router 7, GSAP 3.15 (ScrollTrigger and SplitText) with @gsap/react, Three.js 0.181. oxlint for linting. |
-| `mobile/` | Expo SDK 58 and Expo Router. Uses image-picker, sharing, clipboard and secure-store, all of which work in Expo Go. |
+| `mobile/` | Expo SDK 58 and Expo Router. MVVM (ViewModel hooks), state machine, offline cache + outbox in expo-sqlite encrypted with AES-256-GCM (@noble/ciphers, key in secure-store), NetInfo, expo-crypto, image-picker, sharing, clipboard. All work in Expo Go. |
 | `render.yaml` | One free Render web service: it builds the website and the API serves it. |
 
 ### Data model
@@ -77,9 +79,9 @@ available ──reserve (web)──▶ reserved ──Daniel confirms payment─
     │                          └──Daniel releases──▶ available
     └──sold by DM / in person──▶ sold ──undo──▶ available
 ```
-- Every transition is one conditional, atomic MongoDB update.
+- Every transition is a conditional UPDATE in a transaction, backed by a partial unique index. Reservations expire after 24 h.
 - When two customers reserve the same piece at once, one wins and the other gets HTTP 409: "Alguien acaba de apartar esta prenda".
-- A test fires 12 simultaneous reservations and checks that only one succeeds. **All 13 API tests pass.**
+- A test fires 12 simultaneous reservations and checks that only one succeeds. **42 API tests pass (API, security, contract), 21/21 red-team attacks blocked, 24 mobile tests pass.**
 
 ### Instagram
 - **Assisted sharing always works:** the app copies the caption and opens the 4:5 photo in the iOS share sheet.
@@ -115,18 +117,18 @@ npm run install:all
 npm run dev:api              # needs api/.env (copy api/.env.example)
 npm run dev:web              # http://localhost:5173, proxies /api
 npm run dev:mobile           # needs mobile/.env with EXPO_PUBLIC_API_URL=http://<PC LAN IP>:4000
-npm test                     # API tests, in-memory MongoDB
+npm test                     # API tests on PGlite (in-memory PostgreSQL)
 ```
 
-**Without Atlas:**
+**Without a database:**
 1. Run `npm run build:web`.
 2. Run `npm run dev:memory --prefix api`.
-3. Open http://localhost:4000. You get 8 sample garments (marked "Muestra") and the owner password `demo`. The data is erased when the server stops.
+3. Open http://localhost:4000. You get sample garments (marked "Muestra") and the owner `demo@avari.local` / `demo` (panel: /admin). The data is erased when the server stops.
 
 **Gaps:**
 - `api/.env` and `mobile/.env` **do not exist yet**. You still need these values:
-  - Atlas: `MONGODB_URI`;
-  - owner login: `ADMIN_PASSWORD`, `JWT_SECRET`;
+  - database: `DATABASE_URL` (Neon);
+  - owner login: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `JWT_SECRET` (32+ chars);
   - store details: `WHATSAPP_NUMBER`, `BANK_DETAILS`, `PICKUP_DETAILS`, `PUBLIC_URL`, `INSTAGRAM_HANDLE`;
   - photos: `CLOUDINARY_URL`;
   - optional, for direct Instagram publishing: `IG_*`.
@@ -246,11 +248,12 @@ npm test                     # API tests, in-memory MongoDB
 ## 6. Open items and future work
 
 **Before Friday**
-- Create `api/.env` (Atlas, password, JWT, WhatsApp number, bank details, Cloudinary) and `mobile/.env`.
+- Create `api/.env` (Neon `DATABASE_URL`, owner email/password, JWT, WhatsApp number, bank details, Cloudinary) and `mobile/.env`.
+- Run `npm install` in `mobile/` (new dependencies: expo-sqlite, expo-crypto, netinfo, @noble/ciphers).
 - Deploy to Render.
 - Test the full flow on the iPhone.
 - Run the Instagram spike, or fall back to assisted sharing. Its outcome is unconfirmed.
-- Make the first commit and push to GitHub. **Nothing is committed yet.**
+- Push to GitHub (commits exist locally); CI runs from `.github/workflows/ci.yml`.
 
 **After Friday**
 - Online payment, through a gateway that works in Nicaragua, with a webhook that confirms the order.
@@ -262,15 +265,12 @@ npm test                     # API tests, in-memory MongoDB
   - a `condition` field on items;
   - an official logo in SVG.
 - Shop features:
-  - reservations that expire automatically, after about 24 h;
   - full item editing;
   - a weekly sales summary;
-  - offline drafts with `expo-sqlite`, in case the Mobile course requires local storage;
   - Instagram carousels;
   - comment "Vendida" on the Instagram post through the API;
   - customers uploading their transfer receipt;
   - push notifications, which need an Apple Developer account;
-  - an admin page on the web, in case Web II requires one;
   - a scheduled job that refreshes the Instagram token every 60 days.
 
 **Run state**

@@ -2,6 +2,7 @@
 // Each test is an attack that must fail. See docs/security/SECURITY.md.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 
 process.env.CORS_ORIGINS = 'https://avari-partner.example';
@@ -49,6 +50,27 @@ describe('API1 Broken Object Level Authorization (BOLA / IDOR)', () => {
     assert.equal((await as('post', `/api/admin/orders/${orderIdA}/confirm`)).status, 404);
     assert.equal((await as('post', `/api/admin/orders/${orderIdA}/cancel`)).status, 404);
     assert.equal((await as('get', '/api/admin/orders')).body.orders.length, 0);
+  });
+
+  test('EVERY owner route with an {id} in docs/openapi.json refuses another store (404)', async () => {
+    // Driven by the contract, so a new route that forgets the ownership
+    // middleware fails here without anyone writing a new test.
+    const spec = JSON.parse(readFileSync(new URL('../../docs/openapi.json', import.meta.url), 'utf8'));
+    const victim = { items: itemA.id, orders: orderIdA };
+    let checked = 0;
+    for (const [path, ops] of Object.entries(spec.paths)) {
+      if (!path.startsWith('/api/admin/') || !path.includes('{id}')) continue;
+      const resource = path.split('/')[3];
+      const url = path.replace('{id}', victim[resource]);
+      for (const method of Object.keys(ops)) {
+        const res = await h.admin(method, url, tokenB).send({ channel: 'other', priceCordobas: 1 });
+        assert.equal(res.status, 404, `${method.toUpperCase()} ${path} answered ${res.status} to another store`);
+        checked += 1;
+      }
+    }
+    assert.ok(checked >= 9, `only ${checked} routes checked`);
+    const mine = await h.admin('get', `/api/admin/items/${itemA.id}`);
+    assert.equal(mine.body.item.status, 'available', 'nothing changed');
   });
 
   test('ids are validated before reaching the database', async () => {

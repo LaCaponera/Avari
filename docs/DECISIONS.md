@@ -1,0 +1,196 @@
+# Avari — Architecture decisions, and why
+
+Each decision: what we chose, why, what it costs, and **one sentence** to
+say it at the defense. Ordered from the big picture down.
+
+---
+
+## A. Shape of the system
+
+### A1. One API, two clients (website and owner app)
+- **Chosen:** a single Express API is the source of truth. The customer
+  website and owner panel (`web/`) and the owner app (`mobile/`) are clients of
+  the same documented contract.
+- **Why:** a garment is unique. If the website and the app had separate data,
+  the same shirt could be sold twice. One API also means one place to secure.
+- **Cost:** the API is a single point of failure (acceptable for one store).
+- **Say it:** *"Both classes share one API because the business rule that matters most, one garment, one buyer, can only be enforced in one place."*
+
+### A2. PostgreSQL instead of MongoDB
+- **Chosen:** PostgreSQL (Neon in production), migrated from the first MongoDB version.
+- **Why:** the data is relational (an order belongs to one item and one
+  customer; an item has one photo and one category). We need foreign keys,
+  CHECK constraints, transactions and partial unique indexes to make
+  invalid states **impossible**, not just unlikely. Web II requires 3NF.
+- **Cost:** schema changes need migrations; no free-form documents.
+- **Say it:** *"Our data has relationships and rules, and PostgreSQL can enforce those rules itself, so a bug in our code cannot break them."*
+
+### A3. Multi-tenant (`store_id`) even with one store
+- **Chosen:** every table that holds store data has `store_id`, and every owner query filters by it.
+- **Why:** it makes BOLA concrete and testable: the tests and red team create a
+  *second store* and prove its owner cannot touch ours. It also lets the
+  platform host another store later without a redesign.
+- **Cost:** one extra column and parameter everywhere.
+- **Say it:** *"We designed for two stores so we could prove that one store can never see another's data."*
+
+---
+
+## B. Database (Web II: 25 %)
+
+### B1. The 3NF schema (`api/db/migrations/001_schema.sql`)
+| Table | Holds | Notable rules |
+|---|---|---|
+| `stores` | the tenant | slug unique |
+| `users` | owner accounts | `(store_id)` FK, email unique, bcrypt hash only |
+| `categories` | catalog categories | key + label, referenced by items |
+| `photos` | provider, key, URLs | one row per uploaded photo |
+| `items` | one physical garment | FK to store, category, photo; status CHECK; sold fields consistent with status (CHECK); `client_request_id` unique |
+| `instagram_posts` | publishing state per item | separated so publishing facts don't sit on the garment |
+| `customers` | name + phone | unique per store and phone: a returning customer is one row |
+| `orders` | a reservation | FK to item and customer; status/cancel reason CHECKs; **partial unique index: one pending order per item** |
+
+- **Why 3NF:** every non-key column depends on the key, the whole key and
+  nothing but the key. Category labels live once in `categories`; customer
+  data lives once in `customers`, not copied into every order.
+- **The one "copy" that is not a violation:** `orders.price_cordobas`. It is
+  the price **agreed when the order was placed**, a fact about the order. If
+  the owner later changes the garment's price, the order must not change.
+- **Say it:** *"Each fact is stored once. The only repeated value is the order price, which is a different fact: what the customer agreed to pay."*
+
+### B2. Constraints in the database, not only in code
+- Status values, sold/cancelled consistency and "one pending order per item"
+  are CHECKs and a partial unique index.
+- **Say it:** *"The application checks the rules first to give friendly messages; the database checks them again so they can never be broken."*
+
+### B3. Atomic, numbered migrations
+- `001_schema.sql`, `002_seed_reference_data.sql`… Each file runs inside one
+  transaction and is recorded in `schema_migrations`. A file that fails leaves
+  nothing half-applied. Merged files are never edited; changes are new files.
+- **Say it:** *"A migration either applies completely or not at all, and every database has the same history."*
+
+### B4. Plain SQL with bound parameters (no ORM)
+- Every value travels as `$1, $2`; the SQL text is constant. The only "dynamic"
+  SQL picks between constant strings written in the code.
+- **Why not an ORM:** the course asks us to own the schema and the queries;
+  the important features (partial indexes, conditional updates) are clearer in SQL.
+- **Say it:** *"User input never becomes part of the SQL text, so SQL injection has nowhere to go."*
+
+### B5. Real PostgreSQL in tests (PGlite)
+- Tests and `npm run dev:memory` run the **same migrations** on PostgreSQL
+  compiled to WebAssembly. No server to install; the same constraint errors (`23505`…) as production.
+- **Say it:** *"Our tests run against real PostgreSQL, so when a test passes, the constraints really work."*
+
+---
+
+## C. API design (Web II: 20 % + 25 %)
+
+### C1. Contract-first OpenAPI
+- `docs/openapi.json` (OpenAPI 3.1) describes every route. `test/contract.test.js`
+  fails if the spec is invalid, if code and spec list different routes, or if
+  a real response does not match its schema.
+- **Order of work:** migration → contract → tests → code (`CLAUDE.md` §1).
+- **Say it:** *"The contract is the law: if the code and the contract disagree, the build fails."*
+
+### C2. Reservations that cannot be double-sold
+- Reserving runs in a transaction: `UPDATE items SET status='reserved' WHERE id=$1 AND status='available'`
+  (only one request can win), then the order insert, and the partial unique
+  index is a second lock. Proven with 8–12 simultaneous requests.
+- Holds expire after **24 hours** (store policy); expired holds are released
+  before every reservation and on a 5-minute timer.
+- **Say it:** *"Two people can tap 'Apartar' at the same millisecond; the database lets exactly one of them win."*
+
+### C3. Error middleware
+- One error handler maps known PostgreSQL codes to 400/409 with friendly
+  Spanish messages and never returns SQL, stack traces or internal details.
+
+---
+
+## D. Security (Web II: 25 %)
+
+### D1. Ownership middleware (BOLA)
+- `adminRouter.use('/items/:id', ownsItem)` loads the row `WHERE store_id = $user AND id = $id`
+  for **every** route under that path, now and in the future. Repositories
+  filter by store too (defense in depth). Another store's id answers **404**.
+- A test walks `docs/openapi.json` and attacks every `{id}` route with the other store's token.
+- **Why 404 and not 403:** 403 confirms the id exists, which leaks information.
+- **Say it:** *"Before any handler runs, the middleware proves the row belongs to your store; if it doesn't, for you it doesn't exist."*
+
+### D2. Web session in an HttpOnly cookie; phone token in the Keychain
+- **Web:** `HttpOnly; Secure; SameSite=Strict; Path=/api`. JavaScript, including any injected script, cannot read it.
+- **Phone:** apps have no shared cookie jar and no XSS surface, so the token
+  goes in the body (only when `client: "mobile"`) and into the Keychain.
+- **CSRF:** SameSite=Strict, plus an Origin check on every state-changing request.
+- **Say it:** *"Each client stores the session in the safest place its platform offers: an HttpOnly cookie in the browser, the Keychain on the phone."*
+
+### D3. Custom security middleware instead of helmet / express-rate-limit (RFC 0004)
+- A few dozen lines we fully understand, with exactly our policy (login
+  limits by IP **and** by email; CSP that allows only our images host).
+- **Cost:** in-memory counters (fine for one instance).
+- **Say it:** *"We wrote about 100 lines instead of adding four packages, and every line is tested."*
+
+### D4. Red team as code
+- `npm run redteam` boots a throwaway API with two stores and runs 21 real
+  HTTP attacks mapped to the OWASP API Top 10; logs go to `docs/security/redteam/`.
+- We also proved the script finds real holes by removing two defenses on purpose (log included).
+- **Say it:** *"We don't just claim it's secure; we attack it on every run, and we proved the attack script catches real holes."*
+
+---
+
+## E. Mobile (Mobile: all criteria)
+
+### E1. MVVM with React hooks as ViewModels
+- **View** = screen in `src/app/` (renders, forwards taps).
+  **ViewModel** = `useXxxViewModel()` hook (state + intents).
+  **Model** = `src/data/` + `lib/api.js`.
+- In React, a custom hook *is* a ViewModel: it holds state, exposes
+  intents, and the View re-renders reactively when the state changes.
+- An architecture test fails if any screen imports the network layer.
+- **Say it:** *"Screens only draw; ViewModels decide; the data layer talks to the network and the disk, and a test enforces that separation."*
+
+### E2. One explicit state machine for every screen
+- `idle → loading → success | error | offline`, with a transition table; impossible
+  events are ignored; data is never thrown away on failure.
+- **Say it:** *"Every screen is always in exactly one known state, and going offline is a state, not an error."*
+
+### E3. Offline-first: cache-then-network + outbox
+- **Reads:** show the encrypted saved copy instantly, then refresh from the server.
+- **Writes:** try the server; without signal, queue in the encrypted outbox,
+  update the screen optimistically, and send on reconnect or return to foreground.
+- **Which actions queue:** confirm/release an order, sell, reactivate, price,
+  **new garment with its photo**. **Not queued:** Instagram (it must not post
+  hours later unattended) and delete (destructive; needs current data).
+- **Conflicts:** the server wins. If a queued action no longer makes sense
+  (the order was already released from the web), the server answers 4xx, the
+  action is dropped, and the owner sees what was not applied.
+- **Say it:** *"Without signal the owner keeps working; the app remembers what he did and replays it in order when the signal returns, and the server has the final word."*
+
+### E4. Encryption: AES-GCM in JS over SQLite (not SQLCipher)
+- SQLCipher does not run in Expo Go, and when it is missing, `PRAGMA key`
+  silently does nothing. So we encrypt each value ourselves (audited
+  `@noble/ciphers`) and store only ciphertext. The 256-bit key lives in the Keychain/Keystore.
+- Logout deletes the data **and the key** (crypto-shredding).
+- **Say it:** *"The database file only contains ciphertext; the key lives in the phone's hardware-backed keychain and dies on logout."*
+
+### E5. Lifecycle and memory safety
+- Loads are tied to screen focus; leaving a screen **aborts** its request and
+  stops its polling; every subscription and timer has a cleanup (a test counts them).
+- Background: stop polling; cover the screen for the app switcher. Foreground:
+  refetch and sync. Rotation: layouts adapt with `useWindowDimensions`; state
+  lives in ViewModels, so nothing is lost.
+- **Say it:** *"Nothing keeps running after a screen is gone, and the app pauses in the background and catches up when it returns."*
+
+### E6. Deep links through an allowlist
+- `+native-intent.js` sees every link before navigation: known routes with
+  numeric ids pass; everything else goes home; query strings are dropped. All screens require login.
+- **Say it:** *"A link from outside can only open screens we listed, with ids we validated, and only after login."*
+
+### E7. Camera as the hardware API
+- The camera is the store's core workflow (photo → product page). The permission is requested
+  at the moment of use; microphone disabled; GPS metadata not read.
+
+---
+
+## F. Product decisions that shaped the code
+- **Reservation ≠ payment:** only the owner confirms after seeing the money; confirming marks the item sold.
+- **No exchanges or returns; 24 h hold; sizes posted are accurate:** reflected in the copy and the expiry job.
+- **No personal names in user-facing text:** a privacy choice for the owner's family.

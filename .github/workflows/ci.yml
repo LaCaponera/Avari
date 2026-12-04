@@ -1,0 +1,58 @@
+# DevSecOps pipeline: every push and pull request must pass all of this.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API · tests, contract, red team, audit
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: api/package-lock.json }
+      - run: npm ci
+      - run: npm test                      # API + OWASP security tests + OpenAPI contract
+      - run: npm run redteam               # 21 attacks over HTTP; exits 1 if any succeeds
+      - run: npm audit --audit-level=high  # fail on high/critical CVEs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: redteam-log, path: docs/security/redteam/ }
+
+  web:
+    name: Web · lint and build
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  mobile:
+    name: Mobile · offline core, architecture, bundle, secrets scan
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - run: npm test                      # crypto, state machine, sync, deep links, MVVM rules
+      - run: npx --yes oxlint@1 src
+      - name: Build the Android bundle
+        run: npx expo export --platform android --output-dir dist-ci
+        env: { EXPO_PUBLIC_API_URL: 'https://avari.example', CI: '1' }
+      - name: No secrets in the shipped bundle
+        run: |
+          if strings dist-ci/_expo/static/js/android/*.hbc | grep -iE "jwt_secret|api_secret|cloudinary://|postgres(ql)?://|BEGIN (RSA |EC )?PRIVATE KEY|ADMIN_PASSWORD"; then
+            echo "Secret-looking string found in the app bundle"; exit 1
+          fi

@@ -6,6 +6,7 @@ import multer from 'multer';
 import { config, instagramConfigured } from '../config.js';
 import { HttpError } from '../middleware/errors.js';
 import { cookieOptions, issueToken, requireOwner, requireSameOrigin, SESSION_COOKIE, verifyCredentials } from '../middleware/auth.js';
+import { ownsItem, ownsOrder } from '../middleware/ownership.js';
 import { limits } from '../middleware/security.js';
 import * as Items from '../repos/items.js';
 import * as Orders from '../repos/orders.js';
@@ -14,7 +15,7 @@ import { cancelOrder, confirmOrder, markAvailableAgain, releaseExpired, sellDire
 import { markSharedManually, publishToInstagram } from '../services/instagram.js';
 import { activeDriver, savePhoto } from '../services/photos.js';
 import { adminItem, adminOrder, originOf } from '../services/presenters.js';
-import { ITEM_STATUS, ORDER_STATUS, parseId, parseItemFields, parseSaleChannel } from './validate.js';
+import { ITEM_STATUS, ORDER_STATUS, parseItemFields, parseSaleChannel } from './validate.js';
 
 export const authRouter = Router();
 export const adminRouter = Router();
@@ -44,19 +45,17 @@ authRouter.get('/me', requireOwner, (req, res) => {
   res.json({ user: { email: req.user.email, role: req.user.role } });
 });
 
+// Every owner route: a valid session, from our own site (CSRF), and then
+// row-level ownership for anything addressed by id.
 adminRouter.use(requireOwner, requireSameOrigin);
+adminRouter.use('/items/:id', ownsItem);
+adminRouter.use('/orders/:id', ownsOrder);
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 20 },
   fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|heic|heif|webp)$/.test(file.mimetype)),
 });
-
-async function ownItem(req) {
-  const item = await Items.findById(req.user.storeId, parseId(req.params.id));
-  if (!item) throw new HttpError(404, 'Prenda no encontrada.');
-  return item;
-}
 
 // --- Overview -------------------------------------------------------------
 
@@ -85,7 +84,7 @@ adminRouter.get('/items', async (req, res) => {
 });
 
 adminRouter.get('/items/:id', async (req, res) => {
-  res.json({ item: adminItem(await ownItem(req), originOf(req)) });
+  res.json({ item: adminItem(req.item, originOf(req)) });
 });
 
 // "Publicar": one photo + the data typed once. Creates the product page and,
@@ -123,14 +122,13 @@ adminRouter.post('/items', upload.single('photo'), async (req, res) => {
 });
 
 adminRouter.patch('/items/:id', async (req, res) => {
-  const current = await ownItem(req);
-  const item = await Items.update(req.user.storeId, current.id, parseItemFields(req.body || {}, { partial: true }));
+  const item = await Items.update(req.user.storeId, req.item.id, parseItemFields(req.body || {}, { partial: true }));
   res.json({ item: adminItem(item, originOf(req)) });
 });
 
 // Soft delete: hides the garment everywhere but keeps history.
 adminRouter.delete('/items/:id', async (req, res) => {
-  const item = await ownItem(req);
+  const { item } = req;
   if (item.status === 'reserved') {
     throw new HttpError(409, 'Esta prenda tiene un apartado pendiente. Liberalo antes de eliminarla.');
   }
@@ -139,26 +137,26 @@ adminRouter.delete('/items/:id', async (req, res) => {
 });
 
 adminRouter.post('/items/:id/sell', async (req, res) => {
-  const item = await ownItem(req);
+  const { item } = req;
   const sold = await sellDirectly(req.user.storeId, item.id, parseSaleChannel(req.body?.channel));
   res.json({ item: adminItem(sold, originOf(req)) });
 });
 
 adminRouter.post('/items/:id/available', async (req, res) => {
-  const item = await ownItem(req);
+  const { item } = req;
   const again = await markAvailableAgain(req.user.storeId, item.id);
   res.json({ item: adminItem(again, originOf(req)) });
 });
 
 // Publish or retry. Safe to call repeatedly (see services/instagram.js).
 adminRouter.post('/items/:id/instagram', async (req, res) => {
-  const item = await ownItem(req);
+  const { item } = req;
   const published = await publishToInstagram(req.user.storeId, item.id, originOf(req));
   res.json({ item: adminItem(published, originOf(req)) });
 });
 
 adminRouter.post('/items/:id/instagram/manual', async (req, res) => {
-  const item = await ownItem(req);
+  const { item } = req;
   const shared = await markSharedManually(req.user.storeId, item.id);
   res.json({ item: adminItem(shared, originOf(req)) });
 });
@@ -174,11 +172,11 @@ adminRouter.get('/orders', async (req, res) => {
 });
 
 adminRouter.post('/orders/:id/confirm', async (req, res) => {
-  const order = await confirmOrder(req.user.storeId, parseId(req.params.id));
+  const order = await confirmOrder(req.user.storeId, req.order.id);
   res.json({ order: adminOrder(order, originOf(req)) });
 });
 
 adminRouter.post('/orders/:id/cancel', async (req, res) => {
-  const order = await cancelOrder(req.user.storeId, parseId(req.params.id));
+  const order = await cancelOrder(req.user.storeId, req.order.id);
   res.json({ order: adminOrder(order, originOf(req)) });
 });

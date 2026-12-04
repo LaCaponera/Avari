@@ -1,77 +1,88 @@
 # Avari
 
 Avari is a real second-hand clothing store in Nicaragua that sells through
-Instagram. This project gives the owner (Daniel) one place to publish each
+Instagram. This project gives the owner one place to publish each
 garment **once** and reuse that data everywhere:
 
-- **Mobile app (Expo, for Daniel):** take a photo, type brand, size, color,
+- **Mobile app (Expo, for the owner):** take a photo, type brand, size, color,
   price and category, tap *Publicar*. The garment gets a short reference
   (`AV-024`) and appears on the website immediately. The Instagram caption is
   generated from the same data and published directly (official API) or
-  through the phone's share sheet. Daniel also manages inventory, reviews
-  reservations and records sales closed by DM or in person.
+  through the phone's share sheet. The owner also manages inventory, reviews
+  reservations and records sales closed by DM or in person, **also without
+  signal** (encrypted offline cache + outbox that syncs on reconnect).
 - **Website (React, for customers):** browse by category, open a garment,
   *Consultar por WhatsApp* with a prepared message, or *Apartar*
   (reserve) with transfer or cash, and then *Avisar a Avari por WhatsApp*.
-- **API (Node/Express + MongoDB):** the single source of truth for inventory,
-  availability and orders.
+- **Owner panel on the web (`/admin`):** orders and inventory from a computer,
+  with an HttpOnly cookie session.
+- **API (Node/Express + PostgreSQL):** the single source of truth for inventory,
+  availability and orders, described by an OpenAPI contract (`docs/openapi.json`).
+
+The same project is the final for **Web Development II** (API, database,
+website, security) and **Cross-Platform Mobile Development** (owner app). See
+[docs/RUBRIC.md](docs/RUBRIC.md) for how each requirement is met, and
+[docs/DECISIONS.md](docs/DECISIONS.md) for why.
 
 User-facing text is Spanish. Code and documentation are English.
 
 ## Repository layout
 
 ```
-api/      Express REST API, MongoDB models, Instagram + photo services, tests
-web/      React (Vite) customer website
-mobile/   Expo (Expo Router) app for the store owner
-docs/     Instagram API spike guide
-render.yaml  One-click deploy (API + built website as one service)
+api/      Express REST API: PostgreSQL migrations, repositories, services, middleware, tests, red team
+web/      React (Vite) customer website + owner panel (/admin)
+mobile/   Expo (Expo Router) owner app: MVVM, offline-first, encrypted local store
+docs/     openapi.json (contract), RUBRIC, DECISIONS, DEFENSE, security/, rfcs/
+CLAUDE.md          System constitution (rules for humans and AI agents)
+mobile/CLAUDE.md   Mobile constitution
+.github/workflows/ci.yml   Tests, contract, red team, audit, bundle secrets scan
+render.yaml        One-click deploy (API + built website as one service)
 ```
 
 ## Architecture
 
 ```
- iPhone (Expo Go)                     Customer browser
-  Nueva prenda / Inventario / Pedidos   Catálogo / Ficha / Apartar / Pedido
-        │  JWT, multipart photo               │  public JSON
-        └──────────────┬──────────────────────┘
+ Phone (Expo Go)                       Browser
+  Nueva prenda / Inventario / Pedidos   Catálogo / Ficha / Apartar / Pedido / Panel (/admin)
+  encrypted SQLite cache + outbox       │  public JSON · owner: HttpOnly cookie
+        │  Bearer JWT (Keychain)        │
+        └──────────────┬────────────────┘
                  Express API  ── serves web/dist in production
                  │        │         │
-          MongoDB Atlas  Cloudinary  Instagram Graph API (optional)
-         items, orders   photos +    POST /media → /media_publish
-         counters        4:5 JPEG
+          PostgreSQL     Cloudinary  Instagram Graph API (optional)
+          (Neon)         photos +    POST /media → /media_publish
+          3NF schema     4:5 JPEG
 ```
 
 ### Data model
 
-- **Item**: one physical garment (always a single unit). It holds `ref`,
-  `garment`, `brand`, `size`, `color`, `category`, `priceCordobas`, `notes`,
-  `photo {provider, key, url}`, `status` (available | reserved | sold),
-  `activeOrder`, `saleChannel`, `soldAt`, `instagram {status, containerId,
-  mediaId, permalink, lastError}`, `clientRequestId` and `archivedAt`.
-- **Order**: a reservation request. It holds `code`, `item`, snapshot fields,
-  customer name and phone, `paymentMethod` (transfer | cash) and `status`
-  (pending | confirmed | cancelled).
-- **Counter**: atomic sequence for `AV-###` references.
+PostgreSQL in third normal form: `stores`, `users`, `categories`, `photos`,
+`items`, `instagram_posts`, `customers`, `orders`, with explicit foreign keys,
+CHECK constraints and a partial unique index (one pending order per item).
+Schema: `api/db/migrations/001_schema.sql`; rationale: `docs/DECISIONS.md` §B.
+Migrations run automatically on start (`npm run migrate` to run them by hand);
+each file is applied in one transaction.
 
 ### Availability and payments
 
 ```
-available ──reserve (web)──▶ reserved ──Daniel confirms payment──▶ sold
-    │                           └──Daniel releases──▶ available
+available ──reserve (web)──▶ reserved ──owner confirms payment──▶ sold
+    │                           ├──owner releases──▶ available
+    │                           └──24 h without payment──▶ available (automatic)
     └──sold by DM / in person──▶ sold ──undo──▶ available
 ```
 
-- **Every transition is one conditional MongoDB update** ("set reserved only
-  if it is still available"). MongoDB applies it atomically, so when two
-  customers tap *Apartar* at the same moment, exactly one wins and the other
-  gets HTTP 409 "Alguien acaba de apartar esta prenda". The test suite fires
-  12 simultaneous reservations and checks that only one succeeds.
+- **Every transition is a conditional UPDATE inside a transaction** ("set
+  reserved only if it is still available"), backed by a partial unique index.
+  When two customers tap *Apartar* at the same moment, exactly one wins and the
+  other gets HTTP 409 "Alguien acaba de apartar esta prenda". The test suite
+  fires 12 simultaneous reservations and checks that only one succeeds.
+- A reservation holds the garment for **24 hours**; then it is released automatically.
 - The order is saved **when the customer confirms on the website**, before
   WhatsApp opens. Closing WhatsApp without sending the message doesn't lose
   the reservation.
 - A **reservation is not a payment**, and neither is a receipt sent by
-  WhatsApp. Only Daniel confirms, after he sees the deposit or receives the
+  WhatsApp. Only the owner confirms, after seeing the deposit or receiving the
   cash. Confirming marks the item sold.
 
 ### Instagram
@@ -80,7 +91,7 @@ available ──reserve (web)──▶ reserved ──Daniel confirms payment─
 |---|---|
 | Create a post | **Assisted sharing** (always available): caption copied + 4:5 photo opened in the iOS share sheet. **Direct API** when `IG_USER_ID`/`IG_ACCESS_TOKEN` are set (see `docs/instagram-spike.md`). |
 | Mark "Vendida" in the caption | Not possible: the official API cannot edit captions. Avari is the source of truth. The caption points customers to the website. |
-| Detect a DM sale | Daniel taps *Marcar como vendida* (one tap, with sale channel). |
+| Detect a DM sale | The owner taps *Marcar como vendida* (one tap, with sale channel). |
 
 **Retry safety:** the item is saved before Instagram is contacted, so a failure
 never loses the product page. The app shows "La web está bien, pero Instagram
@@ -92,22 +103,30 @@ a retried upload never creates a second item.
 
 ## API overview
 
+The full contract is [`docs/openapi.json`](docs/openapi.json) (OpenAPI 3.1,
+validated in the tests). Summary:
+
 Public:
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/config` | Store name, categories, WhatsApp link |
 | GET | `/api/items?category=` | Catalog (available + reserved) |
+| GET | `/api/items/sold` | Recently sold (social proof) |
 | GET | `/api/items/:ref` | Garment page (also works once sold) |
 | POST | `/api/orders` | Reserve (atomic) → order code + payment instructions |
 | GET | `/api/orders/:code` | Customer's order status |
 
-Owner (Bearer token from `POST /api/auth/login`):
+Auth: `POST /api/auth/login {email, password, client}` → the web gets an
+HttpOnly cookie; the app (`client: "mobile"`) gets a token for the Keychain.
+`GET /api/auth/me`, `POST /api/auth/logout`.
+
+Owner (cookie or Bearer token; every `:id` route checks the row belongs to your store):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/admin/summary` | Counts, pending orders, Instagram configured? |
-| GET/POST | `/api/admin/items` | List / create (multipart `photo` + fields) |
+| GET | `/api/admin/summary` | Counts, pending orders, categories, Instagram configured? |
+| GET/POST | `/api/admin/items` | List / create (multipart `photo` + fields, `clientRequestId`) |
 | GET/PATCH/DELETE | `/api/admin/items/:id` | Detail / edit / archive |
 | POST | `/api/admin/items/:id/sell` | Direct sale `{channel}` |
 | POST | `/api/admin/items/:id/available` | Undo a direct sale |
@@ -119,47 +138,53 @@ Owner (Bearer token from `POST /api/auth/login`):
 
 ## Running locally (Windows)
 
-Requirements: Node 22+ and the **Expo Go** app on the iPhone. You don't need a
-local MongoDB. Use a free MongoDB Atlas cluster.
+Requirements: Node 22+ and the **Expo Go** app on the phone.
 
-1. **Install everything**
+1. **Install everything** (also after pulling new mobile dependencies):
 
    ```powershell
    npm run install:all
    ```
 
-2. **Configure the API**: copy `api/.env.example` to `api/.env` and fill in
-   `MONGODB_URI`, `ADMIN_PASSWORD`, `JWT_SECRET`, `WHATSAPP_NUMBER` and
-   `BANK_DETAILS`. `CLOUDINARY_URL` is optional locally: without it photos go
-   to `api/uploads`, but Instagram direct publishing needs Cloudinary.
-   In Atlas, *Network Access* must allow your IP (or `0.0.0.0/0` for hosting).
+2. **Fastest way to try it (no database to set up):**
 
-3. **Start the API**: `npm run dev:api` (http://localhost:4000)
+   ```powershell
+   npm run build:web
+   npm run dev:memory --prefix api
+   ```
 
-4. **Start the website**: `npm run dev:web` (http://localhost:5173). Vite
-   proxies `/api` to the API.
+   Opens the API + website at http://localhost:4000 with an in-memory
+   PostgreSQL (PGlite), sample garments marked "Muestra", and the owner
+   `demo@avari.local` / `demo` (panel at http://localhost:4000/admin).
+   Data is erased when it stops.
 
-5. **Start the mobile app**
+3. **With a real database:** create a free PostgreSQL on Neon, copy
+   `api/.env.example` to `api/.env` and fill in `DATABASE_URL`, `JWT_SECRET`
+   (32+ random characters), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `WHATSAPP_NUMBER`,
+   `BANK_DETAILS` and `CORS_ORIGINS`. `CLOUDINARY_URL` is optional locally
+   (without it photos go to `api/uploads`). Then `npm run dev:api`
+   (migrations run on start) and `npm run dev:web` (http://localhost:5173,
+   proxies `/api`).
+
+4. **Mobile app**
    - Find your PC's LAN IP with `ipconfig` (IPv4, e.g. 192.168.1.20).
    - Copy `mobile/.env.example` to `mobile/.env` and set
-     `EXPO_PUBLIC_API_URL=http://192.168.1.20:4000`.
-   - `npm run dev:mobile` and scan the QR code with the iPhone camera.
-   - The phone and PC must be on the same Wi-Fi. If the phone can't reach the
-     API, allow Node.js through Windows Defender Firewall (private networks),
-     or deploy the API and point `EXPO_PUBLIC_API_URL` to it. If the QR
-     doesn't connect, try `npm run start:tunnel --prefix mobile`.
+     `EXPO_PUBLIC_API_URL=http://192.168.1.20:4000` (or the Render URL).
+   - `npm run dev:mobile` and scan the QR code. Log in with the owner email and password.
+   - Phone and PC must be on the same Wi-Fi; allow Node.js through Windows
+     Defender Firewall (private networks), or use `npm run start:tunnel --prefix mobile`.
 
-   **No Atlas yet?** `npm run dev:memory --prefix api` starts the API with a
-   temporary in-memory database, eight sample garments (marked "Muestra", drawn
-   as line illustrations because they have no real photo) and the owner password
-   `demo`. Run `npm run build:web` first and the site is at
-   http://localhost:4000. Data is erased when it stops.
+5. **Tests and security checks**
 
-6. **Run the tests**: `npm test`. These are API tests against an in-memory
-   MongoDB. The first run downloads a MongoDB binary.
+   ```powershell
+   npm test --prefix api            # API, OWASP security and OpenAPI contract tests (real PostgreSQL via PGlite)
+   npm run redteam --prefix api     # 21 attacks over HTTP → docs/security/redteam/
+   npm test --prefix mobile         # offline core, encryption, sync, deep links, MVVM rules
+   ```
 
-Everything used by the mobile app (camera, photo library, share sheet,
-clipboard, secure storage) is included in Expo Go. No custom build is needed.
+Everything the mobile app uses (camera, photo library, SQLite, secure
+storage, crypto, network status, share sheet, clipboard) is included in
+Expo Go. No custom build is needed.
 
 ## Website: home page and brand
 
@@ -182,66 +207,60 @@ AVARI's own photography when available.
 
 1. Push the repository to GitHub.
 2. Render → *New → Blueprint* → select the repo (uses `render.yaml`).
-3. Fill in the secret environment variables. Set `PUBLIC_URL` to the Render URL.
+3. Create a free PostgreSQL database on Neon and paste its connection string
+   as `DATABASE_URL`. Fill in the other secret variables (`ADMIN_EMAIL`,
+   `ADMIN_PASSWORD`, …). `JWT_SECRET` is generated by Render. Set `PUBLIC_URL`
+   and `CORS_ORIGINS` to the Render URL.
 4. Set `EXPO_PUBLIC_API_URL` in `mobile/.env` to the Render URL and restart Expo.
 
 The free Render instance sleeps after inactivity, and the first request can take
 about a minute. Open the site a few minutes before a demo.
 
-## Demo script (Friday)
+## Demo script
 
 1. In the app: **Nueva prenda** → *Tomar foto* of a real shirt → *Deportiva*,
    *Camisa*, *M*, Adidas, azul, 350 → **Publicar**.
-2. The app shows "¡Publicada! AV-0xx ya está en la web". Show the post on
-   Instagram, or tap *Compartir en Instagram* → Feed → paste.
-3. On a laptop: open the website → *Deportiva* → the shirt is there → *Apartar*
-   with transfer → order code and bank details → *Avisar a Avari por WhatsApp*.
-4. Optional: from a second browser tap *Apartar* on the same shirt and get
-   "Alguien acaba de apartar esta prenda".
-5. In the app: the **Pedidos** tab shows a badge → *Confirmar pago* → the shirt
-   becomes *Vendida* and leaves the catalog.
-6. Bonus: *Marcar como vendida → Instagram (DM)* on another garment.
+2. The app shows "¡Publicada! AV-0xx ya está en la web". Share it on
+   Instagram (direct API or *Compartir en Instagram* → Feed → paste).
+3. On a laptop: open the website → *Deportiva* → *Apartar* with transfer →
+   order code and bank details → *Avisar a Avari por WhatsApp*.
+4. From a second browser tap *Apartar* on the same shirt → "Alguien acaba de apartar esta prenda".
+5. In the app: **Pedidos** shows a badge → *Confirmar pago* → the shirt
+   becomes *Vendida* and leaves the catalog. (Or do it from `/admin` on the web.)
+6. **Offline drop:** airplane mode → confirm another order and mark a garment
+   sold → force-quit and reopen → airplane mode off → the changes sync.
+   Full script: [docs/DEFENSE.md](docs/DEFENSE.md).
 
-Everything except step 2's direct Instagram post works without any Meta approval.
+## Course deliverables
 
-## Academic notes and assumptions
+| Document | What it is |
+|---|---|
+| [docs/RUBRIC.md](docs/RUBRIC.md) | Combined rubric of both courses with evidence per requirement |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Every architecture decision and why |
+| [docs/DEFENSE.md](docs/DEFENSE.md) | Live defense: middleware drills (Web II) and offline drop demo (Mobile) |
+| [docs/security/SECURITY.md](docs/security/SECURITY.md) | API threat model, OWASP API Top 10 controls |
+| [docs/security/MOBILE.md](docs/security/MOBILE.md) | Mobile binary/storage/deep-link audit |
+| [docs/security/redteam/](docs/security/redteam/) | Red-team logs |
+| [docs/rfcs/](docs/rfcs/) | Dependency RFCs with `npm audit` |
+| [CLAUDE.md](CLAUDE.md), [mobile/CLAUDE.md](mobile/CLAUDE.md) | Constitutions |
 
-- **Assumed:** the courses allow a shared backend. The web project (Web
-  Development II) is `web/` + `api/`. The mobile project (Cross-Platform
-  Mobile Development) is `mobile/`, consuming the same documented REST API. If
-  a course requires separate repositories, each folder is self-contained (its
-  own `package.json`) and can be split without code changes.
-- **If Mobile requires local storage (SQLite):** the planned addition is
-  offline drafts with `expo-sqlite`, so garments are saved without signal and
-  uploaded later. The `clientRequestId` mechanism already makes those delayed
-  uploads safe.
-- **If Web II requires an admin UI on the web:** the owner endpoints are
-  ready. A small orders page can reuse them.
+## Next
 
-## Scope
-
-**Version 1 (Friday):** publish with photo, automatic reference, generated
-caption, Instagram (assisted, plus direct API if the spike works), inventory by
-status, catalog by category, WhatsApp inquiry, atomic reservation with payment
-instructions, "Avisar a Avari por WhatsApp", pending orders with confirm and
-release, direct sales with channel and undo, price edit, archive, deploy.
-
-**Next:** automatic reservation expiry (for example 24 h), full item editing,
-weekly sales summary, offline drafts, comment "✅ Vendida" on the Instagram post
-via API, multiple photos (carousel), customer uploads of the transfer receipt,
-push notifications.
+Weekly sales summary, comment "✅ Vendida" on the Instagram post via API,
+multiple photos (carousel), customer upload of the transfer receipt, push
+notifications, staff accounts with roles, biometric confirmation of payments.
 
 ## When paying would be worth it
 
 Everything runs on free plans today. Every provider is replaceable: data lives
-in MongoDB (portable with `mongodump`/`mongorestore`), photos are referenced
+in PostgreSQL (portable with `pg_dump`/`pg_restore`), photos are referenced
 as `{provider, key, url}`, and the server is plain Node with no host-specific code.
 
 | Limitation that would justify paying | Option to consider |
 |---|---|
 | Customers wait while the free server wakes up | A paid always-on instance on Render (same `render.yaml`, change `plan`) or another Node host |
-| Atlas free cluster storage or performance limits | Upgrade the same Atlas cluster in place (no migration) |
+| Neon free tier storage or compute limits | Upgrade the same Neon project in place, or move with `pg_dump` to any PostgreSQL host |
 | Cloudinary free monthly credits run out | Cloudinary paid plan, or move to object storage + CDN (e.g. Cloudflare R2) with a script that copies files and rewrites `photo.*` |
-| Daniel misses reservations when the app is closed | Push notifications with `expo-notifications` and a development build. Requires an Apple Developer account |
+| The owner misses reservations when the app is closed | Push notifications with `expo-notifications` and a development build. Requires an Apple Developer account |
 | Customers want to pay online | A payment gateway or payment link that operates in Nicaragua. A webhook would confirm the order automatically (`paymentMethod: 'card'`) |
 | The Instagram token expires every 60 days | Scheduled job that refreshes the token (small, no cost) |
