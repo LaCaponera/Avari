@@ -47,7 +47,10 @@ export function Proof({ brands, sold }) {
 const STEPS = [
   { title: 'Elegí la pieza', text: 'Cada prenda lleva su referencia AV en la etiqueta y existe una sola vez.' },
   { title: 'Consultá o apartá', text: 'Escribinos por WhatsApp con la referencia, o tocá Apartar en la página de la prenda. Te la guardamos 24 horas.' },
-  { title: 'Pagá y recibí', text: 'Transferencia, depósito o efectivo al retirar. Entrega gratis en el parque de Jinotepe o envío a toda Nicaragua y Costa Rica.' },
+  {
+    title: 'Pagá y recibí',
+    text: 'Transferencia, depósito o efectivo al retirar. Entrega gratis en el parque de Jinotepe o envío a toda Nicaragua y Costa Rica.',
+  },
 ]
 
 // Help chapter: how buying works, then the questions people ask before buying.

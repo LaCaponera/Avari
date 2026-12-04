@@ -6,7 +6,7 @@ import { campaign, drop as dropConfig } from '../content/home.js'
 import { formatDropDate, selectDrop } from '../content/selectDrop.js'
 import { isSample } from '../lib/garments.js'
 import { PieceCard, PieceSkeletons } from '../components/pieces.jsx'
-import HangerShowcase from '../components/HangerShowcase.jsx'
+import HangerScene from '../components/HangerScene.jsx'
 import { WhatsAppIcon } from '../components/common.jsx'
 import { useReveal } from '../useReveal.js'
 import { useMarquee } from '../components/Marquee.jsx'
@@ -217,7 +217,6 @@ function Drop({ data, loading, error, reload }) {
           )}
         </ul>
       )}
-
     </section>
   )
 }
@@ -304,13 +303,7 @@ export default function HomePage({ categories = [], config }) {
       <TrustBar />
       <Drop data={dropData} loading={loading} error={error} reload={reload} />
       <Explore categories={categories} counts={counts} sizes={sizes} loading={loading} total={items.length} />
-      <HangerShowcase
-        piece={dropData.pieces.find((p) => p.status === 'available')}
-        title={campaign.showcaseTitle}
-        lede={campaign.showcaseLede}
-        cta={campaign.cta}
-        whatsappUrl={config?.whatsappUrl}
-      />
+      <HangerScene piece={dropData.pieces.find((p) => p.status === 'available')} cta={campaign.cta} whatsappUrl={config?.whatsappUrl} />
       <Proof brands={brands} sold={sold} />
       <Help />
       <NextDrop items={items} whatsappUrl={config?.whatsappUrl} instagramHandle={config?.instagramHandle} />

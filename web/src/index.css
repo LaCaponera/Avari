@@ -852,153 +852,57 @@ a { color: inherit; }
 .piece-featured .piece-price { font-size: 24px; }
 @media (max-width: 640px) { .piece-tag { left: 8px; top: 8px; font-size: 10.5px; } .piece-price { font-size: 18px; } }
 
-/* -------------------------------------------------------------- showcase (Figma option C) */
-.showcase { padding-block: clamp(48px, 7vw, 112px) clamp(64px, 9vw, 128px); }
-.showcase-panel {
-  position: relative;
-  overflow: hidden;
-  width: min(100%, (100svh - var(--header-h) - 40px) * 1.5); /* hugs the 3:2 render: no empty band at the sides */
-  margin-inline: auto;
-  border-radius: clamp(16px, 1.8vw, 24px);
-  background: #f3eee5; /* sampled from the render's backdrop so the edges disappear */
-}
-/* Always 3:2, so the tag and callouts (in % of the render) stay in place. Its
-   width is capped so the whole panel fits on screen while the scene plays. */
-.showcase-media {
-  position: relative;
-  aspect-ratio: 3 / 2;
-  width: min(100%, (100svh - var(--header-h) - 40px) * 1.5);
-  margin-inline: auto;
-  container-type: inline-size;
-}
-.sc-stage { position: absolute; inset: 0; }
-.showcase-media picture { position: absolute; inset: 0; overflow: hidden; }
-.showcase-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 56% 47%; }
-
-/* The hang tag. Pivot = its top center, where the string meets the grommet. */
-.sc-tag {
+/* -------------------------------------------------------------- hanger scene (3D) */
+/* Full-bleed studio wall; the section is tall and its stage is sticky. */
+.scene { position: relative; height: 420svh; background: #f3eee5; }
+.scene-sticky { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; }
+.scene-stage { position: absolute; inset: 0; }
+.scene-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.scene-still {
   position: absolute;
-  left: 56.49%;
-  top: 47.4%;
-  width: 5.92%;
-  height: 21.7%;
-  translate: -50% 0;
-  rotate: -14.45deg;
-  transform-origin: 50% 0;
-  perspective: 60cqw;
-  z-index: 1;
-}
-.sc-tag-card { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
-.sc-tag-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  border-radius: 7% / 3%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  box-shadow: 0.3cqw 0.5cqw 0.9cqw rgb(60 20 20 / 0.22);
-}
-.sc-tag-front {
-  background: #6b1a22;
-  /* stitched edge */
-  outline: 1px dashed rgb(246 238 230 / 0.22);
-  outline-offset: -0.45cqw;
-}
-.sc-tag-back {
-  transform: rotateY(180deg);
-  background: var(--red-ink);
-  color: var(--ink);
-  justify-content: flex-start;
-  padding: 2.6cqw 0.3cqw 0;
-  gap: 0.35cqw;
-  text-align: center;
-}
-.sc-grommet {
-  position: absolute;
-  top: 6%;
   left: 50%;
-  width: 1.5cqw;
-  height: 1.5cqw;
+  top: 4%;
+  width: min(92%, 118svh);
+  max-width: none;
+  height: auto;
   translate: -50% 0;
-  border-radius: 50%;
-  background: #f3eee5;
-  box-shadow: 0 0 0 0.28cqw #c9c5bf, inset 0 0.1cqw 0.2cqw rgb(0 0 0 / 0.3);
+  transition: opacity 0.6s var(--ease);
 }
-.sc-tag-ref { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-weight: 600; font-size: 1.02cqw; letter-spacing: 0.02em; }
-.sc-tag-rule { width: 60%; height: 0.14cqw; background: var(--red); }
-.sc-tag-size { font-size: 0.85cqw; color: var(--ink-2); }
-.sc-tag-price { font-family: var(--serif); font-size: 1.25cqw; }
+.scene-live .scene-still { opacity: 0; }
+.scene-copy { position: absolute; inset: auto 0 clamp(28px, 6svh, 64px) 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; pointer-events: none; }
+.scene-beats { list-style: none; margin: 0; padding: 0; display: grid; max-width: 560px; }
+.scene-beats > li { grid-area: 1 / 1; pointer-events: none; }
+.scene-loading .scene-beats > li,
+.scene-live .scene-beats > li { opacity: 0; translate: 0 18px; transition: opacity 0.6s var(--ease), translate 0.8s var(--ease); }
+.scene-loading .scene-beats > li:first-child { opacity: 1; translate: 0 0; }
+.scene-live .scene-beats > li.is-on { opacity: 1; translate: 0 0; pointer-events: auto; }
+.scene-title { margin-top: 10px; font-family: var(--serif); font-size: clamp(2.1rem, 4.2vw, 4.2rem); line-height: 1.02; letter-spacing: -0.03em; text-wrap: balance; }
+.scene-text { margin-top: 12px; font-size: 17px; color: var(--ink-2); max-width: 40ch; }
+.scene-actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px; }
+.scene-progress { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-2); }
+.scene-bar { position: relative; width: clamp(80px, 10vw, 160px); height: 1.5px; background: var(--line); overflow: hidden; }
+.scene-bar > span { position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(var(--scene-p, 0)); }
+.scene-piece { position: absolute; right: var(--gutter); top: 18px; font-size: 14px; color: var(--ink-2); }
 
-/* Promises and the piece, to the right of the tag. */
-.showcase-callouts { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; pointer-events: none; z-index: 2; }
-.sc-callout {
-  position: absolute;
-  left: 66%;
-  display: grid;
-  gap: 2px;
-  padding: 0.6cqw 0.9cqw;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.sc-callout-1 { top: 41%; }
-.sc-callout-2 { top: 49.5%; }
-.sc-callout-3 { top: 58%; }
-.sc-lead { position: absolute; right: 100%; top: 50%; width: 3.6cqw; height: 1px; background: var(--ink); opacity: 0.4; transform-origin: right; }
-.callout-label {
-  font-family: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  font-size: max(10px, 0.78cqw);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-.callout-value { font-size: max(12px, 1.06cqw); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-.showcase-copy {
-  position: absolute;
-  left: 0; right: 0; bottom: 5.5%;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding-inline: var(--gutter);
-}
-.showcase-title {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(2.2rem, 5.4cqw, 5.4rem);
-  line-height: 1;
-  letter-spacing: -0.03em;
-}
-.showcase-lede { margin-top: 1.1cqw; max-width: 48ch; font-size: clamp(15px, 1.3cqw, 18px); line-height: 1.5; color: var(--ink-2); }
-.showcase-actions { margin-top: 2cqw; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.showcase-wa { border-color: var(--line); border-width: 1.5px; }
-
-/* Reduced motion: no scene; the tag already shows the piece. */
-@media (prefers-reduced-motion: reduce) {
-  .sc-tag-card { transform: rotateY(180deg); }
-}
+/* Static: no 3D (reduced motion, no WebGL). One screen, all the text. */
+.scene-static { height: auto; }
+.scene-static .scene-sticky { position: relative; top: auto; height: auto; overflow: visible; padding-bottom: clamp(48px, 7vw, 96px); }
+.scene-static .scene-stage { position: relative; inset: auto; aspect-ratio: 3 / 2; max-height: 80svh; margin-inline: auto; width: min(100%, 120svh); }
+.scene-static .scene-still { top: 0; width: 100%; }
+.scene-static .scene-copy { position: relative; inset: auto; display: block; }
+.scene-static .scene-beats { max-width: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+.scene-static .scene-beats > li { grid-area: auto; }
+.scene-static .scene-title { font-size: clamp(1.6rem, 2.4vw, 2.2rem); }
+.scene-static .scene-piece { position: static; margin-top: 24px; }
 
 @media (max-width: 760px) {
-  .showcase-panel { width: 100%; }
-  .showcase-media { width: 100%; container-type: normal; aspect-ratio: auto; }
-  .sc-stage { position: relative; inset: auto; aspect-ratio: 3 / 2; }
-  .sc-tag { perspective: 400px; }
-  .sc-tag-back { padding-top: 14px; }
-  .sc-tag-ref, .sc-tag-size, .sc-tag-price, .sc-tag-rule { display: none; }
-  .sc-grommet { width: 6px; height: 6px; box-shadow: 0 0 0 1.5px #c9c5bf; }
-  .showcase-callouts { position: static; display: grid; gap: 8px; padding: 14px 20px 0; }
-  .sc-callout { position: static; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; }
-  .sc-lead { display: none; }
-  .callout-label { font-size: 10.5px; }
-  .callout-value { font-size: 14px; }
-  .showcase-copy { position: static; padding: 22px 20px 30px; }
-  .showcase-title { font-size: clamp(2rem, 9.4vw, 2.8rem); }
-  .showcase-lede { font-size: 16px; margin-top: 12px; }
-  .showcase-actions { align-self: stretch; margin-top: 22px; }
-  .showcase-actions .btn { flex: 1 1 100%; }
+  .scene { height: 380svh; }
+  .scene-copy { flex-direction: column; align-items: stretch; bottom: 22px; }
+  .scene-title { font-size: clamp(1.9rem, 8.6vw, 2.6rem); }
+  .scene-text { font-size: 15px; }
+  .scene-actions .btn { flex: 1 1 100%; }
+  .scene-progress { order: -1; }
+  .scene-static .scene-beats { grid-template-columns: 1fr; }
 }
 
 /* -------------------------------------------------------------- trust bar */
