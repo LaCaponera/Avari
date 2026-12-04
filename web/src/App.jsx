@@ -9,6 +9,7 @@ import ItemPage from './pages/ItemPage.jsx'
 import ReservePage from './pages/ReservePage.jsx'
 import OrderPage from './pages/OrderPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
+import AdminPage from './pages/AdminPage.jsx'
 
 // New page: start at the top. Link to "/#drop": scroll to that section once it
 // is on the page (the home renders it immediately, even while loading).
@@ -59,6 +60,7 @@ export default function App() {
           <Route path="/p/:ref" element={<ItemPage />} />
           <Route path="/p/:ref/apartar" element={<ReservePage />} />
           <Route path="/pedido/:code" element={<OrderPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

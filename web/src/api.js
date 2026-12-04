@@ -33,3 +33,17 @@ export const api = {
   reserve: (data) => request('/orders', { method: 'POST', body: JSON.stringify(data) }),
   order: (code) => request(`/orders/${encodeURIComponent(code)}`),
 }
+
+// Owner panel. Same origin: the browser sends the HttpOnly session cookie by
+// itself; this code never sees the token.
+const json = (method, body) => ({ method, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' })
+export const admin = {
+  me: () => request('/auth/me', { credentials: 'same-origin' }),
+  login: (email, password) => request('/auth/login', json('POST', { email, password, client: 'web' })),
+  logout: () => request('/auth/logout', json('POST')),
+  orders: (status) => request(`/admin/orders?status=${encodeURIComponent(status)}`, { credentials: 'same-origin' }),
+  orderAction: (id, action) => request(`/admin/orders/${encodeURIComponent(id)}/${action === 'confirm' ? 'confirm' : 'cancel'}`, json('POST')),
+  items: (status) => request(`/admin/items?status=${encodeURIComponent(status)}`, { credentials: 'same-origin' }),
+  sell: (id, channel) => request(`/admin/items/${encodeURIComponent(id)}/sell`, json('POST', { channel })),
+  available: (id) => request(`/admin/items/${encodeURIComponent(id)}/available`, json('POST')),
+}
