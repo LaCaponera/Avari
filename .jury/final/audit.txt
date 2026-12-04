@@ -1,0 +1,19 @@
+FAIL  /                             0 <h1> elements (want exactly 1)
+FAIL  /                             no <main> landmark
+WARN  /                             no canonical link
+WARN  /                             only 0 words of visible text (thin content)
+WARN  site                          404 page has no <h1> (design it: a way back, in the site voice)
+WARN  site                          no robots.txt
+WARN  site                          no sitemap
+
+1 pages crawled from http://127.0.0.1:4000/
+heaviest page /: ~281 KB | html 1 | JS 138 (gz) | CSS 5 (gz) | fonts 137 | images 0
+2 FAIL, 5 WARN
+
+--- Supplementary measurement (rendered DOM after JS, headless Chromium, networkidle) ---
+Every route returns the same pre-JS HTML shell (identical bytes for /, /catalogo, /p/AV-005; /no-existe returns HTTP 404 with its own shell). The static audit above reads that pre-JS HTML. After JS renders:
+/                    {"title":"AVARI · Ropa de marca de segunda mano en Nicaragua","h1":["Segunda mano,primera elección."],"main":1,"canonical":null,"desc":"AVARI: ropa de marca de segunda mano, elegida pieza por pieza en Nicar","words":240,"imgsNoAlt":0}
+/catalogo            {"title":"AVARI · Ropa de marca de segunda mano en Nicaragua","h1":["Catálogo"],"main":1,"canonical":null,"desc":"AVARI: ropa de marca de segunda mano, elegida pieza por pieza en Nicar","words":134,"imgsNoAlt":0}
+/catalogo/elegante   {"title":"AVARI · Ropa de marca de segunda mano en Nicaragua","h1":["Elegante"],"main":1,"canonical":null,"desc":"AVARI: ropa de marca de segunda mano, elegida pieza por pieza en Nicar","words":88,"imgsNoAlt":0}
+/p/AV-005            {"title":"AVARI · Ropa de marca de segunda mano en Nicaragua","h1":["Zapatos"],"main":1,"canonical":null,"desc":"AVARI: ropa de marca de segunda mano, elegida pieza por pieza en Nicar","words":84,"imgsNoAlt":0}
+/no-existe           {"title":"AVARI · Ropa de marca de segunda mano en Nicaragua","h1":["Esta percha está vacía."],"main":1,"canonical":null,"desc":"AVARI: ropa de marca de segunda mano, elegida pieza por pieza en Nicar","words":58,"imgsNoAlt":0}

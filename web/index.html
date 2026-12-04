@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AVARI · Ropa de marca de segunda mano en Nicaragua</title>
+    <meta name="description" content="AVARI: ropa de marca de segunda mano, elegida pieza por pieza en Nicaragua. Mirá el último drop, consultá por WhatsApp o apartá tu prenda." />
+    <meta name="theme-color" content="#faf7f2" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AVARI" />
+    <meta property="og:title" content="AVARI · Segunda mano, primera elección" />
+    <meta property="og:description" content="Ropa de marca de segunda mano, elegida pieza por pieza. Una sola unidad de cada prenda." />
+    <meta property="og:image" content="/campaign/hero-1400.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- The campaign photo is the largest element of the first screen: fetch it before the app script runs. -->
+    <link rel="preload" as="image" href="/campaign/hero-portrait-900.webp" media="(max-width: 640px)" fetchpriority="high" />
+    <link rel="preload" as="image" imagesrcset="/campaign/hero-1400.webp 1400w, /campaign/hero-2400.webp 2400w" imagesizes="170vh" media="(min-width: 641px)" fetchpriority="high" />
+    <link rel="preload" href="/fonts/gambetta-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/gambetta-400-italic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/switzer-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/switzer-500-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "ClothingStore",
+        "name": "AVARI",
+        "description": "Ropa de marca de segunda mano, elegida pieza por pieza.",
+        "address": { "@type": "PostalAddress", "addressCountry": "NI" },
+        "currenciesAccepted": "NIO",
+        "paymentAccepted": "Transferencia, depósito, efectivo"
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

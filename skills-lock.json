@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "skills": {
+    "awwwards": {
+      "source": "juliobsz/skills",
+      "commit": "65131d38dc5206b7cac77464fe98b40137d1a5fc",
+      "sourceType": "github",
+      "skillPath": "awwwards/SKILL.md",
+      "computedHash": "8f928df95c2a615609ba6e0a348f06092470d556a3cc5149c093fcdde03f97db",
+      "installMode": "copy"
+    },
+    "jury": {
+      "source": "juliobsz/skills",
+      "commit": "65131d38dc5206b7cac77464fe98b40137d1a5fc",
+      "sourceType": "github",
+      "skillPath": "jury/SKILL.md",
+      "computedHash": "651bb0df693a04c67be6d13baa6c9420da86e32af1b70f451163259bf656ed5b",
+      "installMode": "copy"
+    }
+  }
+}

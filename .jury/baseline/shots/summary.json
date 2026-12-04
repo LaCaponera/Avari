@@ -1,0 +1,178 @@
+[
+  {
+    "page": "home",
+    "url": "http://127.0.0.1:4000/",
+    "errors": [],
+    "failed": [],
+    "desktop": {
+      "lcpMs": 376,
+      "cls": 0,
+      "loaderMs": null,
+      "scrollFps": {
+        "fps": 61,
+        "worstFrameMs": 17
+      },
+      "overflowX": false,
+      "idleMotion": false,
+      "h1": [
+        "Prendas disponibles"
+      ],
+      "title": "Avari · Ropa de segunda mano"
+    },
+    "mobile": {
+      "lcpMs": 2300,
+      "lcpElement": "img",
+      "cls": 0.064,
+      "overflowX": false,
+      "smallTargets": [],
+      "scrollFps": {
+        "fps": 61,
+        "worstFrameMs": 17
+      }
+    },
+    "skipLinkFirst": false,
+    "noVisibleFocus": [],
+    "noHoverChange": [
+      "h-01 a \"Todo\"",
+      "h-02 a \"Deportiva\"",
+      "h-04 a \"Avari\"",
+      "h-05 a \"WhatsApp\""
+    ],
+    "colorOnly": [],
+    "axeSerious": 1,
+    "axe": [
+      "color-contrast(serious)x5"
+    ]
+  },
+  {
+    "page": "p-item",
+    "url": "http://127.0.0.1:4000/p/AV-001",
+    "errors": [],
+    "failed": [],
+    "desktop": {
+      "lcpMs": 108,
+      "cls": 0.001,
+      "loaderMs": null,
+      "scrollFps": {
+        "fps": 60,
+        "worstFrameMs": 17
+      },
+      "overflowX": false,
+      "idleMotion": false,
+      "h1": [
+        "Camisa Adidas"
+      ],
+      "title": "Avari · Ropa de segunda mano"
+    },
+    "mobile": {
+      "lcpMs": 2172,
+      "lcpElement": "p.hint",
+      "cls": 0.345,
+      "overflowX": false,
+      "smallTargets": [],
+      "scrollFps": {
+        "fps": 60,
+        "worstFrameMs": 17
+      }
+    },
+    "skipLinkFirst": false,
+    "noVisibleFocus": [],
+    "noHoverChange": [
+      "h-01 a \"← Deportiva\"",
+      "h-02 a \"Apartar\"",
+      "h-03 a \"Consultar por WhatsApp\"",
+      "h-04 a \"Avari\"",
+      "h-05 a \"WhatsApp\""
+    ],
+    "colorOnly": [],
+    "axeSerious": 1,
+    "axe": [
+      "color-contrast(serious)x1"
+    ]
+  },
+  {
+    "page": "c-item",
+    "url": "http://127.0.0.1:4000/c/deportiva",
+    "errors": [],
+    "failed": [],
+    "desktop": {
+      "lcpMs": 68,
+      "cls": 0,
+      "loaderMs": null,
+      "scrollFps": {
+        "fps": 60,
+        "worstFrameMs": 17
+      },
+      "overflowX": false,
+      "idleMotion": false,
+      "h1": [
+        "Deportiva"
+      ],
+      "title": "Avari · Ropa de segunda mano"
+    },
+    "mobile": {
+      "lcpMs": 2296,
+      "lcpElement": "img",
+      "cls": 0,
+      "overflowX": false,
+      "smallTargets": [],
+      "scrollFps": {
+        "fps": 60,
+        "worstFrameMs": 17
+      }
+    },
+    "skipLinkFirst": false,
+    "noVisibleFocus": [],
+    "noHoverChange": [
+      "h-01 a \"Todo\"",
+      "h-02 a \"Deportiva\"",
+      "h-04 a \"Avari\"",
+      "h-05 a \"WhatsApp\""
+    ],
+    "colorOnly": [],
+    "axeSerious": 1,
+    "axe": [
+      "color-contrast(serious)x2"
+    ]
+  },
+  {
+    "page": "404",
+    "url": "http://127.0.0.1:4000/__shoot-missing-page-1",
+    "errors": [],
+    "failed": [],
+    "desktop": {
+      "lcpMs": 64,
+      "cls": 0,
+      "loaderMs": null,
+      "scrollFps": {
+        "fps": 60,
+        "worstFrameMs": 17
+      },
+      "overflowX": false,
+      "idleMotion": false,
+      "h1": [],
+      "title": "Avari · Ropa de segunda mano"
+    },
+    "mobile": {
+      "lcpMs": 1912,
+      "lcpElement": "p.muted",
+      "cls": 0,
+      "overflowX": false,
+      "smallTargets": [],
+      "scrollFps": {
+        "fps": 60,
+        "worstFrameMs": 17
+      }
+    },
+    "skipLinkFirst": false,
+    "noVisibleFocus": [],
+    "noHoverChange": [
+      "h-01 a \"Ir al catálogo\"",
+      "h-02 a \"Avari\"",
+      "h-03 a \"WhatsApp\""
+    ],
+    "colorOnly": [],
+    "axeSerious": 0,
+    "axe": []
+  }
+]

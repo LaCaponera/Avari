@@ -1,0 +1,14 @@
+{
+  "name": "avari",
+  "private": true,
+  "description": "Avari: second-hand clothing store. Customer website, owner mobile app and shared API.",
+  "scripts": {
+    "install:all": "npm install --prefix api && npm install --prefix web && npm install --prefix mobile",
+    "dev:api": "npm run dev --prefix api",
+    "dev:web": "npm run dev --prefix web",
+    "dev:mobile": "npm start --prefix mobile",
+    "build:web": "npm run build --prefix web",
+    "test": "npm test --prefix api",
+    "start": "npm start --prefix api"
+  }
+}

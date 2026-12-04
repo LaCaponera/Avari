@@ -1,0 +1,14 @@
+FAIL  /                             0 <h1> elements (want exactly 1)
+FAIL  /                             no <main> landmark
+FAIL  site                          a missing URL returned HTTP 200, not 404
+WARN  /                             no canonical link
+WARN  /                             missing og:title
+WARN  /                             missing og:description
+WARN  /                             missing og:image
+WARN  /                             missing twitter:card
+WARN  /                             only 0 words of visible text (thin content)
+WARN  site                          no valid JSON-LD on any page (Person, Organization or WebSite)
+
+1 pages crawled from http://127.0.0.1:4000/
+heaviest page /: ~85 KB | html 0 | JS 83 (gz) | CSS 2 (gz) | fonts 0 | images 0
+3 FAIL, 7 WARN

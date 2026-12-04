@@ -1,0 +1,36 @@
+# Render Blueprint: one web service that serves the API and the built website.
+# Secrets are entered in the Render dashboard (sync: false).
+services:
+  - type: web
+    name: avari
+    runtime: node
+    plan: free
+    region: ohio
+    buildCommand: npm ci --prefix web && npm run build --prefix web && npm ci --omit=dev --prefix api
+    startCommand: npm start --prefix api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGODB_URI
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: WHATSAPP_NUMBER
+        sync: false
+      - key: INSTAGRAM_HANDLE
+        sync: false
+      - key: BANK_DETAILS
+        sync: false
+      - key: PICKUP_DETAILS
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: IG_USER_ID
+        sync: false
+      - key: IG_ACCESS_TOKEN
+        sync: false

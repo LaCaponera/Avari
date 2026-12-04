@@ -1,0 +1,113 @@
+// Shape documents for each audience. Customers never see order ids, phones,
+// Instagram internals or bank details unless they own the order.
+import { categoryLabel, config } from '../config.js';
+import { photoUrls } from './photos.js';
+import { formatCordobas, instagramCaption, itemTitle, whatsappLink } from './text.js';
+
+export function originOf(req) {
+  return `${req.protocol}://${req.get('host')}`;
+}
+
+export function inquiryMessage(item) {
+  return `Hola, Avari. Me interesa la prenda ${item.ref}: ${itemTitle(item)}, talla ${item.size}. ¿Me podés dar más detalles?`;
+}
+
+export function notifyMessage(order) {
+  const method = order.paymentMethod === 'transfer' ? 'transferencia' : 'efectivo al retirar';
+  return `Hola, Avari. Acabo de apartar la prenda ${order.itemRef} (${order.itemTitle}). Mi código de pedido es ${order.code}. Voy a pagar con ${method}.`;
+}
+
+export function publicItem(item, origin) {
+  return {
+    ref: item.ref,
+    title: itemTitle(item),
+    garment: item.garment,
+    brand: item.brand,
+    size: item.size,
+    color: item.color,
+    category: item.category,
+    categoryLabel: categoryLabel(item.category),
+    priceCordobas: item.priceCordobas,
+    priceLabel: formatCordobas(item.priceCordobas),
+    notes: item.notes,
+    status: item.status,
+    photo: photoUrls(item.photo, origin),
+    whatsappUrl: whatsappLink(inquiryMessage(item)),
+    createdAt: item.createdAt,
+  };
+}
+
+export function adminItem(item, origin) {
+  return {
+    ...publicItem(item, origin),
+    id: String(item._id),
+    activeOrder: item.activeOrder ? String(item.activeOrder._id || item.activeOrder) : null,
+    soldAt: item.soldAt || null,
+    saleChannel: item.saleChannel || null,
+    instagram: {
+      status: item.instagram?.status || 'none',
+      mediaId: item.instagram?.mediaId || null,
+      permalink: item.instagram?.permalink || null,
+      lastError: item.instagram?.lastError || null,
+      attempts: item.instagram?.attempts || 0,
+    },
+    caption: instagramCaption(item),
+    updatedAt: item.updatedAt,
+  };
+}
+
+export function paymentInstructions(order) {
+  if (order.paymentMethod === 'transfer') {
+    return {
+      method: 'transfer',
+      title: 'Pago por transferencia o depósito',
+      details: config.store.bankDetails || 'Avari te enviará los datos de la cuenta por WhatsApp.',
+      next: 'Hacé la transferencia y enviá el comprobante por WhatsApp. Avari confirma la venta cuando verifica el depósito.',
+    };
+  }
+  return {
+    method: 'cash',
+    title: 'Pago en efectivo al retirar',
+    details: config.store.pickupDetails || 'Avari te escribirá para coordinar la entrega.',
+    next: 'Pagás en efectivo cuando retirás la prenda. Avari confirma la venta al recibir el pago.',
+  };
+}
+
+// For the customer who created the order (they know the code).
+export function customerOrder(order, item, origin) {
+  return {
+    code: order.code,
+    status: order.status,
+    itemRef: order.itemRef,
+    itemTitle: order.itemTitle,
+    priceLabel: formatCordobas(order.priceCordobas),
+    photo: item ? photoUrls(item.photo, origin) : null,
+    paymentMethod: order.paymentMethod,
+    payment: paymentInstructions(order),
+    notifyWhatsappUrl: whatsappLink(notifyMessage(order)),
+    createdAt: order.createdAt,
+  };
+}
+
+export function adminOrder(order, origin) {
+  const item = order.item && order.item._id ? order.item : null;
+  return {
+    id: String(order._id),
+    code: order.code,
+    status: order.status,
+    itemId: item ? String(item._id) : String(order.item),
+    itemRef: order.itemRef,
+    itemTitle: order.itemTitle,
+    priceCordobas: order.priceCordobas,
+    priceLabel: formatCordobas(order.priceCordobas),
+    photo: item ? photoUrls(item.photo, origin) : null,
+    customerName: order.customerName,
+    customerPhone: order.customerPhone,
+    customerWhatsappUrl: `https://wa.me/${order.customerPhone.replace(/\D/g, '')}`,
+    customerNote: order.customerNote,
+    paymentMethod: order.paymentMethod,
+    createdAt: order.createdAt,
+    confirmedAt: order.confirmedAt || null,
+    cancelledAt: order.cancelledAt || null,
+  };
+}

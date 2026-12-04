@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>Hanger export</title>
+  <link rel="stylesheet" href="/src/index.css" /></head>
+  <body style="background:transparent">
+    <!-- Dev-only page used by tools/export-hanger.mjs. Renders the hanger at
+         rest (scroll progress 0) into a transparent 1200x920 canvas, framed so
+         the image is 1.2 hanger widths wide with the rail 6% below its top
+         (matches .stage-still in index.css), and exports the GLB. -->
+    <script type="module">
+      import { ACESFilmicToneMapping, Color, DirectionalLight, OrthographicCamera, PMREMGenerator, Scene, SRGBColorSpace, WebGLRenderer } from 'three'
+      import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+      import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+      import { applyPose, buildHanger } from '/src/three/hanger.js'
+
+      const W = 1200, H = 920
+      const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+      renderer.setSize(W, H, false)
+      renderer.outputColorSpace = SRGBColorSpace
+      renderer.toneMapping = ACESFilmicToneMapping
+      renderer.toneMappingExposure = 1.05
+      renderer.setClearColor(0, 0)
+      document.body.appendChild(renderer.domElement)
+      const scene = new Scene()
+      scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+      const key = new DirectionalLight(new Color('#fff6ea'), 1.4)
+      key.position.set(-2, 3, 4)
+      scene.add(key)
+      const parts = await buildHanger(null)
+      applyPose(parts, 0, 0, 0)
+      parts.body.rotation.y = 0
+      parts.root.rotation.z = 0
+      scene.add(parts.root)
+      const cam = new OrthographicCamera(-0.6, 0.6, 0.06, -0.86, -10, 10)
+      cam.position.z = 5
+      renderer.render(scene, cam)
+      window.__still = renderer.domElement.toDataURL('image/png')
+      new GLTFExporter().parse(parts.root, (glb) => {
+        const bytes = new Uint8Array(glb)
+        let s = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        window.__glb = btoa(s)
+        window.__done = true
+      }, (e) => { window.__error = String(e) }, { binary: true })
+    </script>
+  </body>
+</html>
