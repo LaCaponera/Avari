@@ -29,16 +29,19 @@ const samples = [
   { garment: 'Botas', brand: 'Clarks', size: '42', color: 'café', category: 'calzado', priceCordobas: 1200, notes: 'Chelsea de cuero.', daysAgo: 1, sample: 'chelsea-boots' },
   { garment: 'Suéter', brand: 'J.Crew', size: 'M', color: 'verde', category: 'casual', priceCordobas: 700, daysAgo: 1, sample: 'green-sweater' },
   { garment: 'Chaqueta', brand: 'Wrangler', size: 'L', color: 'mezclilla', category: 'casual', priceCordobas: 880, daysAgo: 2, sample: 'denim-jacket-2' },
-  // Older pieces: no photo, the website draws the garment type.
-  { garment: 'Sudadera', brand: 'Nike', size: 'L', color: 'gris', category: 'deportiva', priceCordobas: 480, daysAgo: 9 },
-  { garment: 'Camiseta', brand: 'Adidas', size: 'M', color: 'blanca', category: 'deportiva', priceCordobas: 300, daysAgo: 10 },
-  { garment: 'Vestido', brand: 'Mango', size: 'S', color: 'negro', category: 'elegante', priceCordobas: 600, daysAgo: 12 },
-  { garment: 'Cinturón', brand: 'Tommy Hilfiger', size: '90', color: 'negro', category: 'accesorios', priceCordobas: 250, daysAgo: 14 },
+  // Older pieces still for sale.
+  { garment: 'Sudadera', brand: 'Nike', size: 'L', color: 'gris', category: 'deportiva', priceCordobas: 480, daysAgo: 9, sample: 'grey-hoodie' },
+  { garment: 'Cinturón', brand: 'Tommy Hilfiger', size: '90', color: 'negro', category: 'accesorios', priceCordobas: 250, daysAgo: 14, sample: 'black-belt' },
+  // Recently sold: the home page shows them greyed out.
+  { garment: 'Camiseta', brand: 'Adidas', size: 'M', color: 'blanca', category: 'deportiva', priceCordobas: 300, daysAgo: 6, soldDaysAgo: 1, sample: 'white-tee' },
+  { garment: 'Polo', brand: 'Lacoste', size: 'M', color: 'azul marino', category: 'casual', priceCordobas: 750, daysAgo: 5, soldDaysAgo: 2, sample: 'navy-polo' },
+  { garment: 'Pantalón', brand: "Levi's", size: '32', color: 'mezclilla oscura', category: 'casual', priceCordobas: 520, daysAgo: 8, soldDaysAgo: 3, sample: 'dark-jeans' },
+  { garment: 'Camisa', brand: 'Tommy Hilfiger', size: 'M', color: 'celeste', category: 'elegante', priceCordobas: 600, daysAgo: 7, soldDaysAgo: 4, sample: 'oxford-shirt-2' },
 ];
 
 const now = Date.now();
 for (const [i, s] of samples.entries()) {
-  const { daysAgo, sample, ...fields } = s;
+  const { daysAgo, sample, soldDaysAgo, ...fields } = s;
   const createdAt = new Date(now - daysAgo * DAY - i * 60000);
   // save({ timestamps: false }) keeps the staggered demo dates.
   await new Item({
@@ -47,6 +50,7 @@ for (const [i, s] of samples.entries()) {
     photo: sample
       ? { provider: 'sample', key: sample, url: `/samples/${sample}.webp` }
       : { provider: 'placeholder', key: fields.garment.toLowerCase(), url: 'placeholder' },
+    ...(soldDaysAgo != null && { status: 'sold', saleChannel: 'instagram', soldAt: new Date(now - soldDaysAgo * DAY) }),
     createdAt,
     updatedAt: createdAt,
   }).save({ timestamps: false });

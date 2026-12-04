@@ -123,7 +123,7 @@ export default function ReservePage() {
         </label>
 
         <p className="hint">
-          Apartar reserva la prenda para vos mientras Avari confirma el pago. Todavía no estás pagando.
+          Apartar reserva la prenda para vos por 24 horas mientras Avari confirma el pago. Todavía no estás pagando. Si en ese tiempo no se confirma, pasa a la siguiente persona.
         </p>
 
         {submitError && (

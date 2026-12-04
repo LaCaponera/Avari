@@ -193,6 +193,18 @@ describe('direct sales', () => {
     const blocked = await admin('post', `/api/admin/items/${b.id}/sell`).send({ channel: 'in_person' });
     assert.equal(blocked.status, 409);
   });
+
+  test('sold pieces leave the catalog and appear in the recently sold list', async () => {
+    const a = (await createItem()).body.item;
+    await admin('post', `/api/admin/items/${a.id}/sell`).send({ channel: 'in_person' });
+    const list = await request(app).get('/api/items');
+    assert.equal(list.body.items.some((i) => i.ref === a.ref), false);
+    const sold = await request(app).get('/api/items/sold?limit=4');
+    assert.equal(sold.status, 200);
+    assert.equal(sold.body.items[0].ref, a.ref);
+    assert.equal(sold.body.items[0].status, 'sold');
+    assert.equal(sold.body.items[0].caption, undefined, 'admin fields are not public');
+  });
 });
 
 describe('instagram publishing', () => {

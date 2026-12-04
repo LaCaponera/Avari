@@ -133,8 +133,9 @@ export function RefTag({ refCode }) {
 // the keyboard; the first copy is the real list.
 export function PieceCard({ item, eager = false, featured = false, style, copy = false }) {
   const reserved = item.status === 'reserved'
+  const sold = item.status === 'sold'
   return (
-    <li className={`piece${reserved ? ' piece-reserved' : ''}${featured ? ' piece-featured' : ''}`} style={style} aria-hidden={copy || undefined} inert={copy || undefined}>
+    <li className={`piece${reserved ? ' piece-reserved' : ''}${sold ? ' piece-sold' : ''}${featured ? ' piece-featured' : ''}`} style={style} aria-hidden={copy || undefined} inert={copy || undefined}>
       <div className="piece-tile">
         <PieceMedia item={item} eager={eager} size={featured ? 'large' : 'card'} />
         <RefTag refCode={item.ref} />
@@ -146,6 +147,7 @@ export function PieceCard({ item, eager = false, featured = false, style, copy =
         </span>
         {isSample(item) && <span className="piece-sample">Muestra</span>}
         {reserved && <span className="piece-state">Apartada</span>}
+        {sold && <span className="piece-state">Vendida</span>}
       </div>
       <div className="piece-body">
         <Link to={`/p/${item.ref}`} className="piece-link">

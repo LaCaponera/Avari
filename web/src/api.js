@@ -28,6 +28,7 @@ async function request(path, options = {}) {
 export const api = {
   config: () => request('/config'),
   items: (category) => request(`/items${category ? `?category=${encodeURIComponent(category)}` : ''}`),
+  sold: (limit = 8) => request(`/items/sold?limit=${limit}`),
   item: (ref) => request(`/items/${encodeURIComponent(ref)}`),
   reserve: (data) => request('/orders', { method: 'POST', body: JSON.stringify(data) }),
   order: (code) => request(`/orders/${encodeURIComponent(code)}`),

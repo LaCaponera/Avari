@@ -30,6 +30,15 @@ publicRouter.get('/items', async (req, res) => {
   res.json({ items: items.map((i) => publicItem(i, origin)) });
 });
 
+// Recently sold pieces, newest first: the home page shows them greyed out as
+// proof that pieces go fast. Only what a public item page already shows.
+publicRouter.get('/items/sold', async (req, res) => {
+  const limit = Math.min(24, Math.max(1, Number.parseInt(req.query.limit, 10) || 8));
+  const items = await Item.find({ archivedAt: null, status: 'sold' }).sort({ soldAt: -1, updatedAt: -1 }).limit(limit);
+  const origin = originOf(req);
+  res.json({ items: items.map((i) => publicItem(i, origin)) });
+});
+
 publicRouter.get('/items/:ref', async (req, res) => {
   const item = await Item.findOne({ ref: req.params.ref.toUpperCase(), archivedAt: null });
   if (!item) throw new HttpError(404, 'No encontramos esta prenda.');

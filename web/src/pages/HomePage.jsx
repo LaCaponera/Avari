@@ -10,6 +10,7 @@ import HangerShowcase from '../components/HangerShowcase.jsx'
 import { WhatsAppIcon } from '../components/common.jsx'
 import { useReveal } from '../useReveal.js'
 import { useMarquee } from '../components/Marquee.jsx'
+import { BrandBelt, Faq, NextDrop, SizeShop, SoldRow } from '../components/HomeSections.jsx'
 import { useTitle } from '../useTitle.js'
 
 function Hero({ whatsappUrl }) {
@@ -264,11 +265,11 @@ function Index({ categories, counts, loading }) {
             </li>
             <li style={{ '--i': 1 }}>
               <h3>Consultá o apartá</h3>
-              <p>Escribí a AVARI por WhatsApp con la referencia, o tocá Apartar en la página de la prenda para reservarla.</p>
+              <p>Escribí a AVARI por WhatsApp con la referencia, o tocá Apartar en la página de la prenda. Te la guardamos 24 horas.</p>
             </li>
             <li style={{ '--i': 2 }}>
               <h3>Pagá y retirá</h3>
-              <p>Transferencia, depósito o efectivo al retirar. AVARI confirma el pago y coordina la entrega.</p>
+              <p>Transferencia, depósito o efectivo al retirar. Entregas gratis en el parque de Jinotepe o envío a toda Nicaragua y Costa Rica.</p>
             </li>
           </ol>
         </div>
@@ -281,13 +282,16 @@ export default function HomePage({ categories = [], config }) {
   useTitle(null, 'AVARI: ropa de marca de segunda mano, elegida pieza por pieza en Nicaragua. Mirá el último drop, consultá por WhatsApp o apartá tu prenda.')
   const { data, error, loading, reload } = useApi(() => api.items(), ['home'])
   const items = useMemo(() => data?.items || [], [data])
+  const soldApi = useApi(() => api.sold(8), ['home-sold'])
+  const sold = useMemo(() => soldApi.data?.items || [], [soldApi.data])
+  const brands = useMemo(() => [...new Set([...items, ...sold].map((i) => i.brand).filter(Boolean))], [items, sold])
   // The lead piece (first available) opens the drop and is the one the hang tag shows.
   const dropData = useMemo(() => {
     const d = selectDrop(items)
     const lead = d.pieces.find((p) => p.status === 'available')
     return lead ? { ...d, pieces: [lead, ...d.pieces.filter((p) => p !== lead)] } : d
   }, [items])
-  useReveal([loading, dropData.pieces.length, categories.length])
+  useReveal([loading, dropData.pieces.length, categories.length, sold.length])
   const counts = useMemo(() => items.reduce((acc, i) => ({ ...acc, [i.category]: (acc[i.category] || 0) + 1 }), {}), [items])
 
   return (
@@ -295,6 +299,7 @@ export default function HomePage({ categories = [], config }) {
       <Hero whatsappUrl={config?.whatsappUrl} />
       <TrustBar />
       <Drop data={dropData} loading={loading} error={error} reload={reload} total={items.length} />
+      <SizeShop items={items} />
       <HangerShowcase
         piece={dropData.pieces.find((p) => p.status === 'available')}
         title={campaign.showcaseTitle}
@@ -302,7 +307,11 @@ export default function HomePage({ categories = [], config }) {
         cta={campaign.cta}
         whatsappUrl={config?.whatsappUrl}
       />
+      <SoldRow items={sold} />
+      <BrandBelt brands={brands} />
       <Index categories={categories} counts={counts} loading={loading} />
+      <Faq />
+      <NextDrop items={items} whatsappUrl={config?.whatsappUrl} instagramHandle={config?.instagramHandle} />
     </>
   )
 }
