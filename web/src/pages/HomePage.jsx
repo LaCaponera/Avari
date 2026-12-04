@@ -6,7 +6,7 @@ import { campaign, drop as dropConfig } from '../content/home.js'
 import { formatDropDate, selectDrop } from '../content/selectDrop.js'
 import { isSample } from '../lib/garments.js'
 import { PieceCard, PieceSkeletons } from '../components/pieces.jsx'
-import HangerFeature from '../components/HangerFeature.jsx'
+import HangerShowcase from '../components/HangerShowcase.jsx'
 import { WhatsAppIcon } from '../components/common.jsx'
 import { useReveal } from '../useReveal.js'
 import { useTitle } from '../useTitle.js'
@@ -23,7 +23,7 @@ function Hero({ whatsappUrl }) {
             <source media="(max-width: 640px)" srcSet={photo.portrait} />
             <img
               src={photo.desktopSmall}
-              srcSet={`${photo.desktopSmall} 1400w, ${photo.desktop} 2400w`}
+              srcSet={photo.desktopSmall === photo.desktop ? undefined : `${photo.desktopSmall} 1400w, ${photo.desktop} 2400w`}
               sizes="(max-width: 640px) 100vw, 1480px"
               width={photo.width}
               height={photo.height}
@@ -57,9 +57,13 @@ function Hero({ whatsappUrl }) {
             </div>
           </div>
           <p className="hero-credit">
-            <a href={credit.url} target="_blank" rel="noreferrer">
-              {credit.text}
-            </a>
+            {credit.url ? (
+              <a href={credit.url} target="_blank" rel="noreferrer">
+                {credit.text}
+              </a>
+            ) : (
+              credit.text
+            )}
             . {credit.note}
           </p>
         </div>
@@ -178,8 +182,8 @@ function Drop({ data, loading, error, reload, total }) {
           )}
           {samples && (
             <p className="demo-note">
-              Piezas de muestra para probar la tienda, sin foto real: no son inventario. Las prendas reales aparecen aquí
-              en cuanto se publican desde la app.
+              Piezas de muestra para probar la tienda: no son inventario. Las prendas reales aparecen aquí en cuanto se
+              publican desde la app.
             </p>
           )}
         </header>
@@ -220,26 +224,46 @@ function Drop({ data, loading, error, reload, total }) {
 function Index({ categories, counts, loading }) {
   return (
     <section className="index on-red" aria-labelledby="index-title">
-      <div className="wrap">
-        <header className="section-head" data-reveal>
-          <h2 id="index-title" className="section-title">
-            Por categoría
-          </h2>
-        </header>
-        <ul className="cat-list" data-reveal-stagger>
-          {categories.map((c, i) => (
-            <li key={c.key} style={{ '--i': i }}>
-              <Link to={`/catalogo/${c.key}`} className="cat-link">
-                <span className="cat-name">{c.label}</span>
-                {!loading && (
-                  <span className="cat-count">
-                    {counts[c.key] || 0} {counts[c.key] === 1 ? 'pieza' : 'piezas'}
-                  </span>
-                )}
-              </Link>
+      <div className="wrap index-grid">
+        <div>
+          <header className="section-head" data-reveal>
+            <h2 id="index-title" className="section-title">
+              Por categoría
+            </h2>
+          </header>
+          <ul className="cat-list" data-reveal-stagger>
+            {categories.map((c, i) => (
+              <li key={c.key} style={{ '--i': i }}>
+                <Link to={`/catalogo/${c.key}`} className="cat-link">
+                  <span className="cat-name">{c.label}</span>
+                  {!loading && (
+                    <span className="cat-count">
+                      {counts[c.key] || 0} {counts[c.key] === 1 ? 'pieza' : 'piezas'}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h2 className="index-sub" data-reveal>Cómo comprar</h2>
+          <ol className="steps" data-reveal-stagger>
+            <li style={{ '--i': 0 }}>
+              <h3>Elegí la pieza</h3>
+              <p>Cada prenda lleva su referencia AV en la etiqueta y existe una sola vez.</p>
             </li>
-          ))}
-        </ul>
+            <li style={{ '--i': 1 }}>
+              <h3>Consultá o apartá</h3>
+              <p>Escribí a AVARI por WhatsApp con la referencia, o tocá Apartar en la página de la prenda para reservarla.</p>
+            </li>
+            <li style={{ '--i': 2 }}>
+              <h3>Pagá y retirá</h3>
+              <p>Transferencia, depósito o efectivo al retirar. AVARI confirma el pago y coordina la entrega.</p>
+            </li>
+          </ol>
+        </div>
       </div>
     </section>
   )
@@ -262,7 +286,13 @@ export default function HomePage({ categories = [], config }) {
     <>
       <Hero whatsappUrl={config?.whatsappUrl} />
       <Drop data={dropData} loading={loading} error={error} reload={reload} total={items.length} />
-      <HangerFeature piece={dropData.pieces.find((p) => p.status === 'available')} />
+      <HangerShowcase
+        piece={dropData.pieces.find((p) => p.status === 'available')}
+        headline={campaign.headline}
+        lede={campaign.showcaseLede}
+        cta={campaign.cta}
+        whatsappUrl={config?.whatsappUrl}
+      />
       <Index categories={categories} counts={counts} loading={loading} />
     </>
   )

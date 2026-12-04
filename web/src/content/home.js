@@ -3,29 +3,32 @@
 
 export const campaign = {
   // Campaign imagery only: the garments in this photo are NOT inventory.
-  // Replace the files in web/public/campaign/ with AVARI's own photography and
-  // keep the same names, or point these paths to the new files.
+  // The current photo is a SAMPLE generated with AI for the design (Figma
+  // option A). Replace it with AVARI's own shoot: drop the files in
+  // web/public/campaign/ and point these paths to them.
   photo: {
-    desktop: '/campaign/hero-2400.webp', // wide crop, model centered
-    desktopSmall: '/campaign/hero-1400.webp',
-    portrait: '/campaign/hero-portrait-900.webp', // phone crop, model fills the frame
-    width: 2400,
-    height: 1351,
-    // 'cutout': studio photo on white; it melts into the panel (current photo).
-    // 'scene': a full photo (street, shop, courtyard); it fills the panel with a
-    // dark veil and cream text. Switch to 'scene' when AVARI's own shoot arrives.
-    mode: 'cutout',
-    alt: 'Modelo con abrigo camel de lana, cuello amplio y suéter negro de cuello alto, sobre fondo blanco.',
+    // 'scene': a full photo (street, shop, courtyard) that fills the panel
+    // under a flat dark veil, with cream text (Figma option A).
+    // 'cutout': a studio photo on white that melts into a paper panel.
+    mode: 'scene',
+    desktop: '/campaign/scene-1536.webp',
+    desktopSmall: '/campaign/scene-1536.webp',
+    portrait: '/campaign/scene-900.webp',
+    width: 1536,
+    height: 1024,
+    alt: 'Hombre con abrigo camel y suéter crema en un patio colonial, luz de tarde.',
   },
   credit: {
-    text: 'Foto de campaña: Peter Chirkov en Unsplash',
-    url: 'https://unsplash.com/photos/sWx6O6f8S3E',
+    text: 'Foto de campaña de muestra',
+    url: null,
     note: 'La prenda de la foto no forma parte del inventario.',
   },
   eyebrow: 'Ropa de marca de segunda mano · Nicaragua',
   headline: 'Segunda mano, primera elección.',
-  lede: 'Prendas de marca elegidas una por una, revisadas y con una sola unidad de cada pieza.',
+  lede: 'Prendas de marca elegidas una por una. Hay una sola unidad de cada pieza: cuando se va, se fue.',
   cta: 'Ver el último drop',
+  // Option C (the steel hanger section).
+  showcaseLede: 'Cada prenda cuelga aquí una sola vez. La etiqueta te dice cuál es la pieza del drop.',
 };
 
 // The latest drop (the section right after the hero).

@@ -73,6 +73,11 @@ export function photoUrls(photo, origin = '') {
   if (photo.provider === 'placeholder') {
     return { original: null, card: null, large: null, instagram: null, placeholder: true };
   }
+  // Demo items with a stock sample photo (served by the website from
+  // /samples/). Still flagged as placeholder so clients label them "Muestra".
+  if (photo.provider === 'sample') {
+    return { original: photo.url, card: photo.url, large: photo.url, instagram: photo.url, placeholder: true };
+  }
   if (photo.provider === 'cloudinary') {
     return {
       original: photo.url,

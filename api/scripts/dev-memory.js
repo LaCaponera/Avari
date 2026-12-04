@@ -23,25 +23,30 @@ await mongoose.connect(mongo.getUri());
 
 const DAY = 24 * 60 * 60 * 1000;
 const samples = [
-  { garment: 'Camisa', brand: 'Ralph Lauren', size: 'M', color: 'celeste', category: 'elegante', priceCordobas: 650, notes: 'Oxford de algodón, cuello abotonado. Muy buen estado.', daysAgo: 1 },
-  { garment: 'Chaqueta', brand: 'Zara', size: 'L', color: 'camel', category: 'elegante', priceCordobas: 1200, notes: 'Lana mezclada, forro completo.', daysAgo: 1 },
-  { garment: 'Pantalón', brand: "Levi's", size: '32', color: 'mezclilla oscura', category: 'casual', priceCordobas: 520, notes: '511 slim, sin desgaste visible.', daysAgo: 1 },
-  { garment: 'Sudadera', brand: 'Nike', size: 'L', color: 'gris', category: 'deportiva', priceCordobas: 480, daysAgo: 2 },
-  { garment: 'Zapatos', brand: 'Clarks', size: '42', color: 'café', category: 'calzado', priceCordobas: 900, notes: 'Desert boot de gamuza.', daysAgo: 2 },
-  { garment: 'Camiseta', brand: 'Adidas', size: 'M', color: 'blanca', category: 'deportiva', priceCordobas: 300, daysAgo: 9 },
+  // The latest drop: sample photos (web/public/samples), still labeled "Muestra".
+  { garment: 'Chaqueta', brand: "Levi's", size: 'M', color: 'mezclilla', category: 'casual', priceCordobas: 950, notes: 'Trucker de mezclilla, sin desgaste visible.', daysAgo: 1, sample: 'denim-jacket' },
+  { garment: 'Camisa', brand: 'Ralph Lauren', size: 'L', color: 'celeste', category: 'elegante', priceCordobas: 650, notes: 'Oxford de algodón, cuello abotonado. Muy buen estado.', daysAgo: 1, sample: 'oxford-shirt' },
+  { garment: 'Botas', brand: 'Clarks', size: '42', color: 'café', category: 'calzado', priceCordobas: 1200, notes: 'Chelsea de cuero.', daysAgo: 1, sample: 'chelsea-boots' },
+  { garment: 'Suéter', brand: 'J.Crew', size: 'M', color: 'verde', category: 'casual', priceCordobas: 700, daysAgo: 1, sample: 'green-sweater' },
+  { garment: 'Chaqueta', brand: 'Wrangler', size: 'L', color: 'mezclilla', category: 'casual', priceCordobas: 880, daysAgo: 2, sample: 'denim-jacket-2' },
+  // Older pieces: no photo, the website draws the garment type.
+  { garment: 'Sudadera', brand: 'Nike', size: 'L', color: 'gris', category: 'deportiva', priceCordobas: 480, daysAgo: 9 },
+  { garment: 'Camiseta', brand: 'Adidas', size: 'M', color: 'blanca', category: 'deportiva', priceCordobas: 300, daysAgo: 10 },
   { garment: 'Vestido', brand: 'Mango', size: 'S', color: 'negro', category: 'elegante', priceCordobas: 600, daysAgo: 12 },
   { garment: 'Cinturón', brand: 'Tommy Hilfiger', size: '90', color: 'negro', category: 'accesorios', priceCordobas: 250, daysAgo: 14 },
 ];
 
 const now = Date.now();
 for (const [i, s] of samples.entries()) {
-  const { daysAgo, ...fields } = s;
+  const { daysAgo, sample, ...fields } = s;
   const createdAt = new Date(now - daysAgo * DAY - i * 60000);
   // save({ timestamps: false }) keeps the staggered demo dates.
   await new Item({
     ...fields,
     ref: `${config.store.refPrefix}-${String(i + 1).padStart(3, '0')}`,
-    photo: { provider: 'placeholder', key: fields.garment.toLowerCase(), url: 'placeholder' },
+    photo: sample
+      ? { provider: 'sample', key: sample, url: `/samples/${sample}.webp` }
+      : { provider: 'placeholder', key: fields.garment.toLowerCase(), url: 'placeholder' },
     createdAt,
     updatedAt: createdAt,
   }).save({ timestamps: false });

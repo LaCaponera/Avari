@@ -58,9 +58,13 @@ export function SiteFooter({ config }) {
         </ul>
         <div className="footer-note">
           <span>
-            <a href={campaign.credit.url} target="_blank" rel="noreferrer">
-              {campaign.credit.text}
-            </a>
+            {campaign.credit.url ? (
+              <a href={campaign.credit.url} target="_blank" rel="noreferrer">
+                {campaign.credit.text}
+              </a>
+            ) : (
+              campaign.credit.text
+            )}
             . {campaign.credit.note}
           </span>
           <span>Precios en córdobas (C$).</span>
