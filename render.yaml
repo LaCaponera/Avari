@@ -12,7 +12,12 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: MONGODB_URI
+      - key: NODE_ENV
+        value: production
+      # Neon (free PostgreSQL) connection string. Migrations run on start.
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
         sync: false

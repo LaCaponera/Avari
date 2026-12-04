@@ -1,9 +1,47 @@
-import { categoryKeys } from '../config.js';
 import { HttpError } from '../middleware/errors.js';
-import { PAYMENT_METHODS } from '../models/Order.js';
-import { SALE_CHANNELS } from '../models/Item.js';
+import { categoryKeys } from '../repos/reference.js';
 
-const str = (v) => (typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim());
+export const ITEM_STATUS = ['available', 'reserved', 'sold'];
+export const ORDER_STATUS = ['pending', 'confirmed', 'cancelled'];
+export const PAYMENT_METHODS = ['transfer', 'cash'];
+export const SALE_CHANNELS = ['web', 'instagram', 'whatsapp', 'in_person', 'other'];
+
+// Ids in URLs are positive integers; anything else is "not found" without
+// reaching the database.
+export function parseId(value) {
+  const s = String(value);
+  if (!/^[1-9]\d{0,9}$/.test(s)) throw new HttpError(404, 'No encontrado.');
+  return Number(s);
+}
+
+// References like AV-024.
+export function parseRef(value) {
+  const s = String(value || '')
+    .trim()
+    .toUpperCase();
+  if (!/^[A-Z]{1,5}-\d{1,6}$/.test(s)) throw new HttpError(404, 'Esta prenda no existe.');
+  return s;
+}
+
+export function parseOrderCode(value) {
+  const s = String(value || '')
+    .trim()
+    .toUpperCase();
+  if (!/^[A-Z2-9]{6,12}$/.test(s)) throw new HttpError(404, 'No encontramos ese pedido.');
+  return s;
+}
+
+// Every field read from a request body must be a plain string (or number):
+// objects and arrays are rejected, which also closes NoSQL/operator injection.
+function scalar(v) {
+  if (v !== null && typeof v === 'object') throw new HttpError(400, 'Datos inválidos.');
+  return v;
+}
+
+const str = (v) => {
+  scalar(v);
+  return typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
+};
 
 // Fields Daniel types when creating or editing a garment.
 export function parseItemFields(body, { partial = false } = {}) {
@@ -25,7 +63,7 @@ export function parseItemFields(body, { partial = false } = {}) {
 
   if (!partial || body.category !== undefined) {
     const category = str(body.category);
-    if (!categoryKeys.includes(category)) errors.push('category');
+    if (!categoryKeys().includes(category)) errors.push('category');
     else out.category = category;
   }
   if (!partial || body.priceCordobas !== undefined) {
@@ -48,12 +86,12 @@ export function normalizePhone(value) {
 export function parseOrderFields(body) {
   const errors = [];
   const itemRef = str(body.itemRef).toUpperCase();
+  if (!/^[A-Z]{1,5}-\d{1,6}$/.test(itemRef)) errors.push('itemRef');
   const customerName = str(body.customerName);
   const customerPhone = normalizePhone(body.customerPhone);
   const paymentMethod = str(body.paymentMethod);
   const customerNote = str(body.customerNote).slice(0, 300);
 
-  if (!itemRef) errors.push('itemRef');
   if (customerName.length < 2 || customerName.length > 80) errors.push('customerName');
   if (customerPhone.length < 8 || customerPhone.length > 15) errors.push('customerPhone');
   if (!PAYMENT_METHODS.includes(paymentMethod)) errors.push('paymentMethod');

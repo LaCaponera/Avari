@@ -22,8 +22,13 @@ export function errorHandler(err, req, res, next) {
     const message = err.code === 'LIMIT_FILE_SIZE' ? 'La foto pesa demasiado (máximo 15 MB).' : 'No se pudo leer la foto.';
     return res.status(400).json({ error: message });
   }
-  if (err?.name === 'ValidationError' || err?.name === 'CastError') {
-    return res.status(400).json({ error: 'Datos inválidos.', details: err.message });
+  // Constraint violations from PostgreSQL: a client sent data the schema
+  // refuses. Never echo SQL details back.
+  if (err?.code === '23514' || err?.code === '23503' || err?.code === '22P02' || err?.code === '22001') {
+    return res.status(400).json({ error: 'Datos inválidos.' });
+  }
+  if (err?.code === '23505') {
+    return res.status(409).json({ error: 'Ese registro ya existe.' });
   }
   // Client errors raised by Express itself (e.g. malformed JSON body).
   if (err?.status >= 400 && err.status < 500) {

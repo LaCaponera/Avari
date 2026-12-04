@@ -1,6 +1,7 @@
 // Shape documents for each audience. Customers never see order ids, phones,
 // Instagram internals or bank details unless they own the order.
-import { categoryLabel, config } from '../config.js';
+import { config } from '../config.js';
+import { categoryLabel } from '../repos/reference.js';
 import { photoUrls } from './photos.js';
 import { formatCordobas, instagramCaption, itemTitle, whatsappLink } from './text.js';
 
@@ -40,8 +41,8 @@ export function publicItem(item, origin) {
 export function adminItem(item, origin) {
   return {
     ...publicItem(item, origin),
-    id: String(item._id),
-    activeOrder: item.activeOrder ? String(item.activeOrder._id || item.activeOrder) : null,
+    id: String(item.id),
+    activeOrder: item.activeOrderId ? String(item.activeOrderId) : null,
     soldAt: item.soldAt || null,
     saleChannel: item.saleChannel || null,
     instagram: {
@@ -74,40 +75,42 @@ export function paymentInstructions(order) {
 }
 
 // For the customer who created the order (they know the code).
-export function customerOrder(order, item, origin) {
+export function customerOrder(order, origin) {
   return {
     code: order.code,
     status: order.status,
     itemRef: order.itemRef,
     itemTitle: order.itemTitle,
     priceLabel: formatCordobas(order.priceCordobas),
-    photo: item ? photoUrls(item.photo, origin) : null,
+    photo: photoUrls(order.photo, origin),
     paymentMethod: order.paymentMethod,
     payment: paymentInstructions(order),
     notifyWhatsappUrl: whatsappLink(notifyMessage(order)),
     createdAt: order.createdAt,
+    expiresAt: order.expiresAt,
   };
 }
 
 export function adminOrder(order, origin) {
-  const item = order.item && order.item._id ? order.item : null;
   return {
-    id: String(order._id),
+    id: String(order.id),
     code: order.code,
     status: order.status,
-    itemId: item ? String(item._id) : String(order.item),
+    itemId: String(order.itemId),
     itemRef: order.itemRef,
     itemTitle: order.itemTitle,
     priceCordobas: order.priceCordobas,
     priceLabel: formatCordobas(order.priceCordobas),
-    photo: item ? photoUrls(item.photo, origin) : null,
+    photo: photoUrls(order.photo, origin),
     customerName: order.customerName,
     customerPhone: order.customerPhone,
     customerWhatsappUrl: `https://wa.me/${order.customerPhone.replace(/\D/g, '')}`,
     customerNote: order.customerNote,
     paymentMethod: order.paymentMethod,
     createdAt: order.createdAt,
+    expiresAt: order.expiresAt,
     confirmedAt: order.confirmedAt || null,
     cancelledAt: order.cancelledAt || null,
+    cancelReason: order.cancelReason || null,
   };
 }

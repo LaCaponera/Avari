@@ -5,6 +5,7 @@ import cors from 'cors';
 import express from 'express';
 import { config } from './config.js';
 import { errorHandler, notFound } from './middleware/errors.js';
+import { limits, securityHeaders } from './middleware/security.js';
 import { adminRouter, authRouter } from './routes/admin.js';
 import { publicRouter } from './routes/public.js';
 import { UPLOADS_DIR } from './services/photos.js';
@@ -18,9 +19,21 @@ export function createApp() {
   app.set('trust proxy', 1); // behind Render/other proxies: real client IP + https
   app.disable('x-powered-by');
 
-  // The phone app is not a browser, so CORS only matters for a web app served
-  // from another domain. Same-origin (web served below) needs nothing.
-  app.use(cors(config.corsOrigins.length ? { origin: config.corsOrigins } : { origin: false }));
+  app.use(securityHeaders);
+  // CORS: the website is served by this same server (same origin), and the
+  // phone app is not a browser. Only origins listed in CORS_ORIGINS may call
+  // the API from another domain; never "*". Credentials (the session cookie)
+  // are allowed only for those exact origins.
+  app.use(
+    '/api',
+    cors({
+      origin: (origin, cb) => cb(null, Boolean(origin) && config.corsOrigins.includes(origin)),
+      credentials: true,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      maxAge: 600,
+    }),
+  );
+  app.use('/api', limits.global);
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -37,7 +50,7 @@ export function createApp() {
     app.use(express.static(WEB_DIST, { maxAge: '1h', index: false }));
     // Known client routes answer 200; anything else still gets the app (which
     // shows its 404 page) but with a real 404 status for crawlers.
-    const CLIENT_ROUTES = /^\/(?:catalogo(?:\/[\w-]+)?|c\/[\w-]+|p\/[\w-]+(?:\/apartar)?|pedido\/[\w-]+)?\/?$/i;
+    const CLIENT_ROUTES = /^\/(?:catalogo(?:\/[\w-]+)?|c\/[\w-]+|p\/[\w-]+(?:\/apartar)?|pedido\/[\w-]+|admin(?:\/[\w-]+)?)?\/?$/i;
     app.get(/^\/(?!api\/|uploads\/).*/, (req, res) => {
       res.status(CLIENT_ROUTES.test(req.path) ? 200 : 404);
       res.sendFile(path.join(WEB_DIST, 'index.html'), { dotfiles: 'allow' });

@@ -2,7 +2,7 @@
   "name": "avari-api",
   "version": "1.0.0",
   "private": true,
-  "description": "Shared REST API for Avari: inventory, reservations and Instagram publishing.",
+  "description": "Shared REST API for Avari (web store + owner phone app): PostgreSQL, inventory, reservations and Instagram publishing.",
   "type": "module",
   "main": "src/server.js",
   "engines": {
@@ -12,18 +12,23 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "dev:memory": "node scripts/dev-memory.js",
-    "test": "node --test \"test/**/*.test.js\""
+    "migrate": "node --env-file-if-exists=.env src/db/migrate.js",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "audit": "npm audit --omit=dev",
+    "redteam": "node scripts/redteam.mjs"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cloudinary": "^2.11.0",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.24.12",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "mongodb-memory-server": "^11.4.0",
+    "@apidevtools/swagger-parser": "^12.1.0",
+    "@electric-sql/pglite": "^0.3.16",
     "supertest": "^7.3.2"
   }
 }

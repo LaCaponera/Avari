@@ -1,0 +1,47 @@
+// Test setup: a fresh in-memory PostgreSQL (PGlite) per test file, migrated
+// with the same SQL files as production.
+import request from 'supertest';
+
+process.env.ADMIN_EMAIL = 'owner@avari.test';
+process.env.ADMIN_PASSWORD = 'test-password';
+process.env.JWT_SECRET = 'test-secret';
+process.env.WHATSAPP_NUMBER = '505 8888 0000';
+process.env.CLOUDINARY_URL = '';
+
+export const { connectMemory, db } = await import('../src/db/index.js');
+export const { boot } = await import('../src/boot.js');
+export const { createApp } = await import('../src/app.js');
+export const { config } = await import('../src/config.js');
+
+export const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff, 0xd9]);
+
+export async function setup() {
+  await connectMemory();
+  await boot({ log: () => {} });
+  const app = createApp();
+  const res = await request(app).post('/api/auth/login').send({ email: 'owner@avari.test', password: 'test-password', client: 'mobile' });
+  return { app, token: res.body.token };
+}
+
+export async function resetData() {
+  await db().exec(`
+    TRUNCATE orders, customers, instagram_posts, items, photos RESTART IDENTITY CASCADE;
+    ALTER SEQUENCE item_ref_seq RESTART WITH 1;
+  `);
+}
+
+export function helpers(app, token) {
+  const admin = (method, url, t = token) => request(app)[method](url).set('Authorization', `Bearer ${t}`);
+  function createItem(fields = {}, extra = {}, t = token) {
+    const req = admin('post', '/api/admin/items', t);
+    const data = { garment: 'Camisa', brand: 'Adidas', size: 'M', color: 'azul', category: 'deportiva', priceCordobas: '350', ...fields };
+    Object.entries({ ...data, ...extra }).forEach(([k, v]) => req.field(k, v));
+    return req.attach('photo', JPEG, { filename: 'camisa.jpg', contentType: 'image/jpeg' });
+  }
+  function reserve(ref, overrides = {}) {
+    return request(app)
+      .post('/api/orders')
+      .send({ itemRef: ref, customerName: 'Ana', customerPhone: '8888 1234', paymentMethod: 'transfer', ...overrides });
+  }
+  return { admin, createItem, reserve };
+}

@@ -14,7 +14,8 @@
 // media update endpoint only accepts comment_enabled).
 
 import { config, instagramConfigured } from '../config.js';
-import { Item } from '../models/Item.js';
+import { db } from '../db/index.js';
+import * as Items from '../repos/items.js';
 import { HttpError } from '../middleware/errors.js';
 import { photoUrls } from './photos.js';
 import { instagramCaption } from './text.js';
@@ -67,36 +68,58 @@ async function findPublishedByRef(ref) {
   return data.find((m) => (m.caption || '').includes(`Ref. ${ref}`)) || null;
 }
 
-async function save(itemId, fields) {
-  const $set = { 'instagram.updatedAt': new Date() };
-  for (const [k, v] of Object.entries(fields)) $set[`instagram.${k}`] = v;
-  return Item.findByIdAndUpdate(itemId, { $set }, { new: true });
+// Saves Instagram fields for a garment. Column names come from this fixed
+// list; values are parameters.
+async function save(storeId, itemId, f) {
+  const v = (x) => (x === undefined ? null : x);
+  await db().query(
+    `UPDATE instagram_posts
+        SET status = COALESCE($2, status),
+            container_id = CASE WHEN $3::boolean THEN $4 ELSE container_id END,
+            media_id = CASE WHEN $5::boolean THEN $6 ELSE media_id END,
+            permalink = CASE WHEN $7::boolean THEN $8 ELSE permalink END,
+            last_error = CASE WHEN $9::boolean THEN $10 ELSE last_error END,
+            updated_at = now()
+      WHERE item_id = $1`,
+    [
+      itemId,
+      v(f.status),
+      'containerId' in f,
+      v(f.containerId),
+      'mediaId' in f,
+      v(f.mediaId),
+      'permalink' in f,
+      v(f.permalink),
+      'lastError' in f,
+      v(f.lastError),
+    ],
+  );
+  return Items.findById(storeId, itemId);
 }
 
-export async function publishToInstagram(itemId, origin) {
+export async function publishToInstagram(storeId, itemId, origin) {
   if (!instagramConfigured()) {
     throw new HttpError(409, 'La publicación automática en Instagram no está configurada. Usá "Compartir en Instagram".');
   }
+  const current = await Items.findById(storeId, itemId);
+  if (!current) throw new HttpError(404, 'Prenda no encontrada.');
+  if (current.instagram.mediaId) return current; // already published
 
   // Take a lock so a double tap cannot publish twice.
-  const staleBefore = new Date(Date.now() - STALE_LOCK_MS);
-  const item = await Item.findOneAndUpdate(
-    {
-      _id: itemId,
-      archivedAt: null,
-      'instagram.mediaId': null,
-      $or: [{ 'instagram.status': { $ne: 'publishing' } }, { 'instagram.updatedAt': { $lt: staleBefore } }],
-    },
-    { $set: { 'instagram.status': 'publishing', 'instagram.updatedAt': new Date() }, $inc: { 'instagram.attempts': 1 } },
-    { new: true },
+  await db().query('INSERT INTO instagram_posts (item_id) VALUES ($1) ON CONFLICT (item_id) DO NOTHING', [itemId]);
+  const { rows } = await db().query(
+    `UPDATE instagram_posts SET status = 'publishing', attempts = attempts + 1, updated_at = now()
+      WHERE item_id = $1 AND media_id IS NULL
+        AND (status <> 'publishing' OR updated_at < now() - make_interval(secs => $2))
+      RETURNING item_id`,
+    [itemId, STALE_LOCK_MS / 1000],
   );
-
-  if (!item) {
-    const current = await Item.findById(itemId);
-    if (!current) throw new HttpError(404, 'Prenda no encontrada.');
-    if (current.instagram?.mediaId) return current; // already published
+  if (!rows[0]) {
+    const again = await Items.findById(storeId, itemId);
+    if (again?.instagram.mediaId) return again;
     throw new HttpError(409, 'Ya se está publicando en Instagram. Esperá un momento.');
   }
+  const item = await Items.findById(storeId, itemId);
 
   const igUser = config.instagram.userId;
   try {
@@ -106,7 +129,7 @@ export async function publishToInstagram(itemId, origin) {
       const { status_code: status } = await graph('GET', containerId, { fields: 'status_code' });
       if (status === 'PUBLISHED') {
         const post = await findPublishedByRef(item.ref);
-        return save(item._id, {
+        return save(storeId, item.id, {
           status: 'published',
           mediaId: post?.id || 'unknown',
           permalink: post?.permalink || null,
@@ -123,7 +146,7 @@ export async function publishToInstagram(itemId, origin) {
       }
       const created = await graph('POST', `${igUser}/media`, { image_url: imageUrl, caption: instagramCaption(item) });
       containerId = created.id;
-      await save(item._id, { containerId });
+      await save(storeId, item.id, { containerId });
     }
 
     await waitUntilFinished(containerId);
@@ -135,19 +158,22 @@ export async function publishToInstagram(itemId, origin) {
     } catch {
       // The post exists; the link is a nice-to-have.
     }
-    return save(item._id, { status: 'published', mediaId: published.id, permalink, lastError: null });
+    return save(storeId, item.id, { status: 'published', mediaId: published.id, permalink, lastError: null });
   } catch (error) {
-    return save(item._id, { status: 'failed', lastError: String(error.message).slice(0, 300) });
+    return save(storeId, item.id, { status: 'failed', lastError: String(error.message).slice(0, 300) });
   }
 }
 
-// Daniel posted it himself through the share sheet.
-export async function markSharedManually(itemId) {
-  const item = await Item.findOneAndUpdate(
-    { _id: itemId, 'instagram.mediaId': null },
-    { $set: { 'instagram.status': 'manual', 'instagram.lastError': null, 'instagram.updatedAt': new Date() } },
-    { new: true },
+// The owner posted it through the phone's share sheet.
+export async function markSharedManually(storeId, itemId) {
+  const item = await Items.findById(storeId, itemId);
+  if (!item) throw new HttpError(404, 'Prenda no encontrada.');
+  await db().query('INSERT INTO instagram_posts (item_id) VALUES ($1) ON CONFLICT (item_id) DO NOTHING', [itemId]);
+  const { rows } = await db().query(
+    `UPDATE instagram_posts SET status = 'manual', last_error = NULL, updated_at = now()
+      WHERE item_id = $1 AND media_id IS NULL RETURNING item_id`,
+    [itemId],
   );
-  if (!item) throw new HttpError(409, 'Esta prenda ya está publicada en Instagram.');
-  return item;
+  if (!rows[0]) throw new HttpError(409, 'Esta prenda ya está publicada en Instagram.');
+  return Items.findById(storeId, itemId);
 }

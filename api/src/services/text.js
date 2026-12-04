@@ -1,5 +1,6 @@
 // Customer-facing text is Spanish (Nicaragua). Code and comments are English.
-import { categoryLabel, config } from '../config.js';
+import { config } from '../config.js';
+import { categoryLabel } from '../repos/reference.js';
 
 export function formatCordobas(amount) {
   return `C$${Number(amount).toLocaleString('en-US')}`;

@@ -1,136 +1,153 @@
-// All availability changes live here. Every transition is a single conditional
-// update on the item document ("only if it is still in the expected state"),
-// which MongoDB applies atomically. That is what prevents two customers from
-// reserving the same garment, even if they tap "Apartar" at the same instant.
+// All availability changes live here. Each transition runs in one database
+// transaction and every UPDATE is conditional ("only if it is still in the
+// expected state"). PostgreSQL locks the row, so when two customers tap
+// "Apartar" at the same instant, the second UPDATE finds the garment already
+// reserved and gets 409. A partial unique index (one pending order per item)
+// backs this up at the schema level.
 //
 //   available --reserve--> reserved --confirm payment--> sold
 //       |                     |
-//       |                     +--release/cancel--> available
+//       |                     +--release / 24 h expiry--> available
 //       +--sell directly (DM, in person)--> sold --undo--> available
 
 import { randomInt } from 'node:crypto';
-import mongoose from 'mongoose';
-import { Item } from '../models/Item.js';
-import { Order } from '../models/Order.js';
+import { db, PG } from '../db/index.js';
 import { HttpError } from '../middleware/errors.js';
-import { itemTitle } from './text.js';
+import * as Items from '../repos/items.js';
+import * as Orders from '../repos/orders.js';
 
+export const HOLD_HOURS = 24;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L
+export const CODE_LENGTH = 10; // 31^10 ≈ 8·10^14 codes: not guessable
 
-function randomCode(length = 6) {
+function randomCode(length = CODE_LENGTH) {
   let code = '';
   for (let i = 0; i < length; i++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   return code;
 }
 
-async function uniqueOrderCode() {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = randomCode();
-    if (!(await Order.exists({ code }))) return code;
-  }
-  throw new Error('Could not generate a unique order code');
+// Reservations not paid within 24 hours go back to the catalog. Runs before
+// every reservation, on the owner's order list and on a timer.
+export async function releaseExpired() {
+  return db().tx(async (q) => {
+    const { rows } = await q(
+      `UPDATE orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'expired'
+        WHERE status = 'pending' AND expires_at < now()
+        RETURNING item_id`,
+    );
+    for (const { item_id: itemId } of rows) {
+      await q(`UPDATE items SET status = 'available', updated_at = now() WHERE id = $1 AND status = 'reserved'`, [itemId]);
+    }
+    return rows.length;
+  });
 }
 
-const visible = { archivedAt: null };
-
-export async function reserveItem(ref, customer) {
-  const orderId = new mongoose.Types.ObjectId();
-  const code = await uniqueOrderCode();
-
-  // Step 1: claim the item. Only one request can match status "available".
-  const item = await Item.findOneAndUpdate(
-    { ref, status: 'available', ...visible },
-    { $set: { status: 'reserved', activeOrder: orderId } },
-    { new: true },
-  );
-
-  if (!item) {
-    const existing = await Item.findOne({ ref, ...visible }, { status: 1 });
-    if (!existing) throw new HttpError(404, 'Esta prenda no existe.');
-    throw new HttpError(
-      409,
-      existing.status === 'sold' ? 'Esta prenda ya fue vendida.' : 'Alguien acaba de apartar esta prenda.',
-      { status: existing.status },
-    );
-  }
-
-  // Step 2: record the order. If that fails, give the item back.
+export async function reserveItem(storeId, ref, customer) {
+  await releaseExpired();
+  const code = randomCode();
+  let orderId;
   try {
-    const order = await Order.create({
-      _id: orderId,
-      code,
-      item: item._id,
-      itemRef: item.ref,
-      itemTitle: itemTitle(item),
-      priceCordobas: item.priceCordobas,
-      ...customer,
+    orderId = await db().tx(async (q) => {
+      // Step 1: claim the garment. Only one transaction can match "available".
+      const { rows: claimed } = await q(
+        `UPDATE items SET status = 'reserved', updated_at = now()
+          WHERE store_id = $1 AND ref = $2 AND status = 'available' AND archived_at IS NULL
+          RETURNING id, price_cordobas`,
+        [storeId, ref],
+      );
+      if (!claimed[0]) {
+        const { rows } = await q('SELECT status FROM items WHERE store_id = $1 AND ref = $2 AND archived_at IS NULL', [storeId, ref]);
+        if (!rows[0]) throw new HttpError(404, 'Esta prenda no existe.');
+        throw new HttpError(409, rows[0].status === 'sold' ? 'Esta prenda ya fue vendida.' : 'Alguien acaba de apartar esta prenda.', {
+          status: rows[0].status,
+        });
+      }
+      // Step 2: the customer (one row per phone number in this store).
+      const { rows: cust } = await q(
+        `INSERT INTO customers (store_id, phone, name) VALUES ($1, $2, $3)
+         ON CONFLICT (store_id, phone) DO UPDATE SET name = EXCLUDED.name
+         RETURNING id`,
+        [storeId, customer.customerPhone, customer.customerName],
+      );
+      // Step 3: the order. If anything fails, the whole transaction rolls back
+      // and the garment is available again.
+      const { rows: order } = await q(
+        `INSERT INTO orders (store_id, code, item_id, customer_id, payment_method, customer_note, price_cordobas, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(hours => $8))
+         RETURNING id`,
+        [
+          storeId,
+          code,
+          claimed[0].id,
+          cust[0].id,
+          customer.paymentMethod,
+          customer.customerNote || '',
+          claimed[0].price_cordobas,
+          HOLD_HOURS,
+        ],
+      );
+      return order[0].id;
     });
-    return { order, item };
   } catch (error) {
-    await Item.updateOne(
-      { _id: item._id, activeOrder: orderId },
-      { $set: { status: 'available', activeOrder: null } },
-    );
+    // Belt and braces: the partial unique index refused a second pending order.
+    if (error.code === PG.UNIQUE) throw new HttpError(409, 'Alguien acaba de apartar esta prenda.');
     throw error;
   }
-}
-
-async function findPendingOrder(orderId) {
-  if (!mongoose.isValidObjectId(orderId)) throw new HttpError(404, 'Pedido no encontrado.');
-  const order = await Order.findById(orderId);
-  if (!order) throw new HttpError(404, 'Pedido no encontrado.');
-  if (order.status !== 'pending') {
-    throw new HttpError(409, `Este pedido ya está ${order.status === 'confirmed' ? 'confirmado' : 'cancelado'}.`);
-  }
-  return order;
-}
-
-// Daniel verified the transfer or received the cash.
-export async function confirmOrder(orderId) {
-  const pending = await findPendingOrder(orderId);
-  const order = await Order.findOneAndUpdate(
-    { _id: pending._id, status: 'pending' },
-    { $set: { status: 'confirmed', confirmedAt: new Date() } },
-    { new: true },
-  );
-  if (!order) throw new HttpError(409, 'Este pedido cambió mientras lo confirmabas. Actualizá la lista.');
-
-  const item = await Item.findOneAndUpdate(
-    { _id: order.item, activeOrder: order._id },
-    { $set: { status: 'sold', soldAt: new Date(), saleChannel: 'web', activeOrder: null } },
-    { new: true },
-  );
+  const order = await Orders.findById(storeId, orderId);
+  const item = await Items.findById(storeId, order.itemId);
   return { order, item };
+}
+
+async function transitionOrder(storeId, orderId, sql, itemSql, verb) {
+  const result = await db().tx(async (q) => {
+    const { rows } = await q(sql, [orderId, storeId]);
+    if (!rows[0]) {
+      const { rows: found } = await q('SELECT status FROM orders WHERE id = $1 AND store_id = $2', [orderId, storeId]);
+      if (!found[0]) throw new HttpError(404, 'Pedido no encontrado.');
+      throw new HttpError(409, `Este pedido ya está ${found[0].status === 'confirmed' ? 'confirmado' : 'cancelado'}.`);
+    }
+    await q(itemSql, [rows[0].item_id]);
+    return rows[0].id;
+  });
+  if (!result) throw new HttpError(409, `Este pedido cambió mientras lo ${verb}. Actualizá la lista.`);
+  return Orders.findById(storeId, result);
+}
+
+// The owner verified the transfer or received the cash.
+export function confirmOrder(storeId, orderId) {
+  return transitionOrder(
+    storeId,
+    orderId,
+    `UPDATE orders SET status = 'confirmed', confirmed_at = now()
+      WHERE id = $1 AND store_id = $2 AND status = 'pending' RETURNING id, item_id`,
+    `UPDATE items SET status = 'sold', sold_at = now(), sale_channel = 'web', updated_at = now()
+      WHERE id = $1 AND status = 'reserved'`,
+    'confirmabas',
+  );
 }
 
 // Customer cancelled or never paid: the garment goes back to the catalog.
-export async function cancelOrder(orderId) {
-  const pending = await findPendingOrder(orderId);
-  const order = await Order.findOneAndUpdate(
-    { _id: pending._id, status: 'pending' },
-    { $set: { status: 'cancelled', cancelledAt: new Date() } },
-    { new: true },
+export function cancelOrder(storeId, orderId) {
+  return transitionOrder(
+    storeId,
+    orderId,
+    `UPDATE orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'owner'
+      WHERE id = $1 AND store_id = $2 AND status = 'pending' RETURNING id, item_id`,
+    `UPDATE items SET status = 'available', updated_at = now() WHERE id = $1 AND status = 'reserved'`,
+    'liberabas',
   );
-  if (!order) throw new HttpError(409, 'Este pedido cambió mientras lo liberabas. Actualizá la lista.');
-
-  const item = await Item.findOneAndUpdate(
-    { _id: order.item, activeOrder: order._id },
-    { $set: { status: 'available', activeOrder: null } },
-    { new: true },
-  );
-  return { order, item };
 }
 
 // Sale closed by Instagram DM, WhatsApp or in person.
-export async function sellDirectly(itemId, channel) {
-  const item = await Item.findOneAndUpdate(
-    { _id: itemId, status: 'available', ...visible },
-    { $set: { status: 'sold', soldAt: new Date(), saleChannel: channel } },
-    { new: true },
+export async function sellDirectly(storeId, itemId, channel) {
+  const { rows } = await db().query(
+    `UPDATE items SET status = 'sold', sold_at = now(), sale_channel = $3, updated_at = now()
+      WHERE store_id = $1 AND id = $2 AND status = 'available' AND archived_at IS NULL
+      RETURNING id`,
+    [storeId, itemId, channel],
   );
-  if (item) return item;
-
-  const existing = await Item.findOne({ _id: itemId, ...visible }, { status: 1 });
+  if (rows[0]) return Items.findById(storeId, itemId);
+  const existing = await Items.findById(storeId, itemId);
   if (!existing) throw new HttpError(404, 'Prenda no encontrada.');
   if (existing.status === 'reserved') {
     throw new HttpError(409, 'Esta prenda tiene un apartado pendiente. Confirmá o liberá el pedido primero.');
@@ -138,14 +155,15 @@ export async function sellDirectly(itemId, channel) {
   throw new HttpError(409, 'Esta prenda ya está vendida.');
 }
 
-// Undo a direct sale marked by mistake. Web sales are undone by design only
-// through their order, so the order history stays consistent.
-export async function markAvailableAgain(itemId) {
-  const item = await Item.findOneAndUpdate(
-    { _id: itemId, status: 'sold', saleChannel: { $ne: 'web' }, ...visible },
-    { $set: { status: 'available' }, $unset: { soldAt: 1, saleChannel: 1 } },
-    { new: true },
+// Undo a direct sale marked by mistake. Web sales are undone only through
+// their order, so the order history stays consistent.
+export async function markAvailableAgain(storeId, itemId) {
+  const { rows } = await db().query(
+    `UPDATE items SET status = 'available', sold_at = NULL, sale_channel = NULL, updated_at = now()
+      WHERE store_id = $1 AND id = $2 AND status = 'sold' AND sale_channel <> 'web' AND archived_at IS NULL
+      RETURNING id`,
+    [storeId, itemId],
   );
-  if (!item) throw new HttpError(409, 'Solo se puede reactivar una prenda vendida fuera de la web.');
-  return item;
+  if (!rows[0]) throw new HttpError(409, 'Solo se puede reactivar una prenda vendida fuera de la web.');
+  return Items.findById(storeId, itemId);
 }

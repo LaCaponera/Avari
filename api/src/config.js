@@ -5,14 +5,24 @@ const env = process.env;
 
 export const config = {
   port: Number(env.PORT) || 4000,
-  mongoUri: env.MONGODB_URI || '',
+  isProduction: env.NODE_ENV === 'production',
+  // PostgreSQL connection string (Neon in production). Empty: in-memory PGlite
+  // is only used by tests and `npm run dev:memory`.
+  databaseUrl: env.DATABASE_URL || '',
   jwtSecret: env.JWT_SECRET || '',
+  // First owner account, created on first start if it does not exist. The
+  // password is hashed with bcrypt; it is never stored as typed.
+  adminEmail: (env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPassword: env.ADMIN_PASSWORD || '',
+  storeSlug: env.STORE_SLUG || 'avari',
   // Public base URL of the deployed API/web (used for local photo URLs).
   publicUrl: (env.PUBLIC_URL || '').replace(/\/$/, ''),
   // Comma-separated list of allowed browser origins (only needed when the web
   // app is served from a different domain than the API).
-  corsOrigins: (env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
+  corsOrigins: (env.CORS_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
 
   store: {
     name: 'Avari',
@@ -26,15 +36,6 @@ export const config = {
     refPrefix: env.REF_PREFIX || 'AV',
   },
 
-  // Fixed for v1. Keys are stored in the database; labels are shown to people.
-  categories: [
-    { key: 'deportiva', label: 'Deportiva' },
-    { key: 'elegante', label: 'Elegante' },
-    { key: 'casual', label: 'Casual' },
-    { key: 'calzado', label: 'Calzado' },
-    { key: 'accesorios', label: 'Accesorios' },
-  ],
-
   cloudinary: {
     url: env.CLOUDINARY_URL || '',
     folder: env.CLOUDINARY_FOLDER || 'avari',
@@ -47,12 +48,6 @@ export const config = {
     apiVersion: env.IG_API_VERSION || 'v27.0',
   },
 };
-
-export const categoryKeys = config.categories.map((c) => c.key);
-
-export function categoryLabel(key) {
-  return config.categories.find((c) => c.key === key)?.label || key;
-}
 
 export function instagramConfigured() {
   return Boolean(config.instagram.userId && config.instagram.accessToken);

@@ -1,0 +1,153 @@
+// Contract-first: docs/openapi.json is the source of truth.
+//   1. The spec itself is a valid OpenAPI 3.1 document.
+//   2. Every route in the code exists in the spec, and every spec path exists
+//      in the code (same method, same path).
+//   3. Real responses match the response schemas of the spec.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { after, before, describe, test } from 'node:test';
+import SwaggerParser from '@apidevtools/swagger-parser';
+import request from 'supertest';
+
+process.env.RATE_LIMITS = 'off';
+const { setup, helpers, db } = await import('./helpers.js');
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const SPEC_PATH = path.resolve(here, '../../docs/openapi.json');
+
+let spec; // dereferenced
+let app;
+let h;
+
+before(async () => {
+  spec = await SwaggerParser.dereference(JSON.parse(await readFile(SPEC_PATH, 'utf8')));
+  let token;
+  ({ app, token } = await setup());
+  h = helpers(app, token);
+});
+after(() => db().close());
+
+// Minimal JSON Schema checker for the keywords our spec uses.
+function check(schema, value, at = '$') {
+  const errors = [];
+  if (schema.allOf) schema.allOf.forEach((s) => errors.push(...check(s, value, at)));
+  const types = schema.type ? [].concat(schema.type) : null;
+  if (types) {
+    const actual = value === null ? 'null' : Array.isArray(value) ? 'array' : Number.isInteger(value) ? 'integer' : typeof value;
+    const ok = types.some((t) => t === actual || (t === 'number' && actual === 'integer'));
+    if (!ok) return [`${at}: expected ${types.join('|')}, got ${actual}`];
+  }
+  if (schema.enum && !schema.enum.includes(value)) errors.push(`${at}: ${JSON.stringify(value)} not in enum`);
+  if (schema.pattern && typeof value === 'string' && !new RegExp(schema.pattern).test(value))
+    errors.push(`${at}: does not match ${schema.pattern}`);
+  if (schema.minimum != null && typeof value === 'number' && value < schema.minimum) errors.push(`${at}: below minimum`);
+  if (value && typeof value === 'object' && !Array.isArray(value) && schema.properties) {
+    for (const r of schema.required || []) if (!(r in value)) errors.push(`${at}: missing ${r}`);
+    for (const [k, v] of Object.entries(value)) {
+      if (schema.properties[k]) errors.push(...check(schema.properties[k], v, `${at}.${k}`));
+      else if (schema.additionalProperties === false) errors.push(`${at}: unexpected property ${k}`);
+    }
+  }
+  if (Array.isArray(value) && schema.items) value.forEach((v, i) => errors.push(...check(schema.items, v, `${at}[${i}]`)));
+  return errors;
+}
+
+function expectContract(method, specPath, res) {
+  const op = spec.paths[specPath]?.[method];
+  assert.ok(op, `${method.toUpperCase()} ${specPath} is not in the contract`);
+  const documented = op.responses[String(res.status)];
+  assert.ok(documented, `${method.toUpperCase()} ${specPath} answered ${res.status}, which the contract does not document`);
+  const schema = documented.content?.['application/json']?.schema;
+  if (schema) {
+    const errors = check(schema, res.body);
+    assert.deepEqual(errors, [], `${method.toUpperCase()} ${specPath} ${res.status}`);
+  }
+}
+
+// Routes declared in the code, read from the source files.
+async function routesInCode() {
+  const src = path.resolve(here, '../src');
+  const mounts = { publicRouter: '/api', authRouter: '/api/auth', adminRouter: '/api/admin' };
+  const files = { publicRouter: 'routes/public.js', authRouter: 'routes/admin.js', adminRouter: 'routes/admin.js' };
+  const routes = new Set();
+  for (const [router, file] of Object.entries(files)) {
+    const text = await readFile(path.join(src, file), 'utf8');
+    for (const m of text.matchAll(new RegExp(`${router}\\.(get|post|patch|delete|put)\\('([^']+)'`, 'g'))) {
+      routes.add(`${m[1]} ${mounts[router]}${m[2]}`.replace(/:(\w+)/g, '{$1}'));
+    }
+  }
+  const app = await readFile(path.join(src, 'app.js'), 'utf8');
+  for (const m of app.matchAll(/app\.(get|post)\('(\/api\/[^']+)'/g)) routes.add(`${m[1]} ${m[2]}`);
+  return routes;
+}
+
+describe('contract', () => {
+  test('docs/openapi.json is a valid OpenAPI 3.1 document', async () => {
+    const api = await SwaggerParser.validate(JSON.parse(await readFile(SPEC_PATH, 'utf8')));
+    assert.equal(api.openapi, '3.1.0');
+  });
+
+  test('every route in the code is in the contract, and vice versa', async () => {
+    const code = await routesInCode();
+    const contract = new Set();
+    for (const [p, ops] of Object.entries(spec.paths)) for (const m of Object.keys(ops)) contract.add(`${m} ${p}`);
+    const missingInSpec = [...code].filter((r) => !contract.has(r));
+    const missingInCode = [...contract].filter((r) => !code.has(r));
+    assert.deepEqual(missingInSpec, [], 'routes without a contract');
+    assert.deepEqual(missingInCode, [], 'contract paths without a route');
+  });
+
+  test('public responses match their schemas', async () => {
+    const { item } = (await h.createItem()).body;
+    expectContract('get', '/api/health', await request(app).get('/api/health'));
+    expectContract('get', '/api/config', await request(app).get('/api/config'));
+    expectContract('get', '/api/items', await request(app).get('/api/items'));
+    expectContract('get', '/api/items/{ref}', await request(app).get(`/api/items/${item.ref}`));
+    expectContract('get', '/api/items/{ref}', await request(app).get('/api/items/AV-999'));
+    const reserved = await h.reserve(item.ref);
+    expectContract('post', '/api/orders', reserved);
+    expectContract('post', '/api/orders', await h.reserve(item.ref));
+    expectContract('post', '/api/orders', await h.reserve(item.ref, { customerName: '' }));
+    expectContract('get', '/api/orders/{code}', await request(app).get(`/api/orders/${reserved.body.order.code}`));
+    expectContract('get', '/api/items/sold', await request(app).get('/api/items/sold'));
+  });
+
+  test('owner responses match their schemas', async () => {
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'owner@avari.test', password: 'test-password', client: 'mobile' });
+    expectContract('post', '/api/auth/login', login);
+    expectContract(
+      'post',
+      '/api/auth/login',
+      await request(app).post('/api/auth/login').send({ email: 'owner@avari.test', password: 'x' }),
+    );
+    expectContract('get', '/api/auth/me', await h.admin('get', '/api/auth/me'));
+    expectContract('get', '/api/admin/summary', await h.admin('get', '/api/admin/summary'));
+    const created = await h.createItem({ garment: 'Polo' });
+    expectContract('post', '/api/admin/items', created);
+    const id = created.body.item.id;
+    expectContract('get', '/api/admin/items', await h.admin('get', '/api/admin/items'));
+    expectContract('get', '/api/admin/items/{id}', await h.admin('get', `/api/admin/items/${id}`));
+    expectContract('patch', '/api/admin/items/{id}', await h.admin('patch', `/api/admin/items/${id}`).send({ color: 'rojo' }));
+    expectContract(
+      'post',
+      '/api/admin/items/{id}/sell',
+      await h.admin('post', `/api/admin/items/${id}/sell`).send({ channel: 'whatsapp' }),
+    );
+    expectContract('post', '/api/admin/items/{id}/available', await h.admin('post', `/api/admin/items/${id}/available`));
+    expectContract('post', '/api/admin/items/{id}/instagram', await h.admin('post', `/api/admin/items/${id}/instagram`));
+    expectContract('post', '/api/admin/items/{id}/instagram/manual', await h.admin('post', `/api/admin/items/${id}/instagram/manual`));
+    await h.reserve(created.body.item.ref);
+    const orders = await h.admin('get', '/api/admin/orders?status=pending');
+    expectContract('get', '/api/admin/orders', orders);
+    const orderId = orders.body.orders[0].id;
+    expectContract('post', '/api/admin/orders/{id}/confirm', await h.admin('post', `/api/admin/orders/${orderId}/confirm`));
+    expectContract('post', '/api/admin/orders/{id}/cancel', await h.admin('post', `/api/admin/orders/${orderId}/cancel`));
+    expectContract('delete', '/api/admin/items/{id}', await h.admin('delete', `/api/admin/items/${id}`));
+    expectContract('get', '/api/admin/items/{id}', await h.admin('get', '/api/admin/items/999'));
+    expectContract('post', '/api/auth/logout', await request(app).post('/api/auth/logout'));
+  });
+});

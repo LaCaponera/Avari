@@ -1,13 +1,16 @@
-// Endpoints used by the customer web catalog. No login required.
+// Endpoints used by the customer website. No login required. Contract:
+// docs/openapi.json (tests check that every route here is in the contract).
 import { Router } from 'express';
 import { config } from '../config.js';
-import { HttpError } from '../middleware/errors.js';
-import { Item } from '../models/Item.js';
-import { Order } from '../models/Order.js';
+import { limits } from '../middleware/security.js';
+import * as Items from '../repos/items.js';
+import * as Orders from '../repos/orders.js';
+import { listCategories, publicStoreId } from '../repos/reference.js';
 import { reserveItem } from '../services/inventory.js';
 import { customerOrder, originOf, publicItem } from '../services/presenters.js';
 import { whatsappLink } from '../services/text.js';
-import { parseOrderFields } from './validate.js';
+import { HttpError } from '../middleware/errors.js';
+import { parseOrderCode, parseOrderFields, parseRef } from './validate.js';
 
 export const publicRouter = Router();
 
@@ -16,45 +19,45 @@ publicRouter.get('/config', (req, res) => {
     storeName: config.store.name,
     instagramHandle: config.store.instagramHandle,
     whatsappUrl: whatsappLink('Hola, Avari. Tengo una consulta.'),
-    categories: config.categories,
+    categories: listCategories(),
   });
 });
 
-// Catalog: available and reserved garments. Sold ones disappear from the list
-// but their page still works (old Instagram posts may link to them).
+// Catalog: available and reserved garments. Sold ones leave the list but
+// their page still works (old Instagram posts may link to them).
 publicRouter.get('/items', async (req, res) => {
-  const filter = { archivedAt: null, status: { $in: ['available', 'reserved'] } };
-  if (req.query.category) filter.category = String(req.query.category);
-  const items = await Item.find(filter).sort({ status: 1, createdAt: -1 }).limit(200);
+  const category = typeof req.query.category === 'string' && req.query.category ? req.query.category : null;
+  const items = await Items.listForCatalog(publicStoreId(), category);
   const origin = originOf(req);
   res.json({ items: items.map((i) => publicItem(i, origin)) });
 });
 
-// Recently sold pieces, newest first: the home page shows them greyed out as
-// proof that pieces go fast. Only what a public item page already shows.
+// Recently sold pieces, newest first (shown greyed out on the home page).
 publicRouter.get('/items/sold', async (req, res) => {
   const limit = Math.min(24, Math.max(1, Number.parseInt(req.query.limit, 10) || 8));
-  const items = await Item.find({ archivedAt: null, status: 'sold' }).sort({ soldAt: -1, updatedAt: -1 }).limit(limit);
+  const items = await Items.listRecentlySold(publicStoreId(), limit);
   const origin = originOf(req);
   res.json({ items: items.map((i) => publicItem(i, origin)) });
 });
 
 publicRouter.get('/items/:ref', async (req, res) => {
-  const item = await Item.findOne({ ref: req.params.ref.toUpperCase(), archivedAt: null });
+  const item = await Items.findByRef(publicStoreId(), parseRef(req.params.ref));
   if (!item) throw new HttpError(404, 'No encontramos esta prenda.');
   res.json({ item: publicItem(item, originOf(req)) });
 });
 
 // "Apartar". The order is saved here, before the customer opens WhatsApp, so
 // the reservation exists even if they never send the message.
-publicRouter.post('/orders', async (req, res) => {
+publicRouter.post('/orders', limits.reserve, async (req, res) => {
   const { itemRef, customer } = parseOrderFields(req.body || {});
-  const { order, item } = await reserveItem(itemRef, customer);
-  res.status(201).json({ order: customerOrder(order, item, originOf(req)) });
+  const { order } = await reserveItem(publicStoreId(), itemRef, customer);
+  res.status(201).json({ order: customerOrder(order, originOf(req)) });
 });
 
-publicRouter.get('/orders/:code', async (req, res) => {
-  const order = await Order.findOne({ code: req.params.code.toUpperCase() }).populate('item');
-  if (!order) throw new HttpError(404, 'No encontramos ese pedido.');
-  res.json({ order: customerOrder(order, order.item, originOf(req)) });
+// The order code is the customer's proof of the reservation: 10 random
+// characters, rate limited. The answer never includes the phone number.
+publicRouter.get('/orders/:code', limits.orderLookup, async (req, res) => {
+  const order = await Orders.findByCode(parseOrderCode(req.params.code));
+  if (!order || order.storeId !== publicStoreId()) throw new HttpError(404, 'No encontramos ese pedido.');
+  res.json({ order: customerOrder(order, originOf(req)) });
 });
