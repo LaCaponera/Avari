@@ -10,7 +10,8 @@ import HangerShowcase from '../components/HangerShowcase.jsx'
 import { WhatsAppIcon } from '../components/common.jsx'
 import { useReveal } from '../useReveal.js'
 import { useMarquee } from '../components/Marquee.jsx'
-import { BrandBelt, Faq, NextDrop, SizeShop, SoldRow } from '../components/HomeSections.jsx'
+import { Help, NextDrop, Proof } from '../components/HomeSections.jsx'
+import { sizeCounts } from '../lib/sizes.js'
 import { useTitle } from '../useTitle.js'
 
 function Hero({ whatsappUrl }) {
@@ -120,7 +121,7 @@ function TrustBar() {
   )
 }
 
-function Drop({ data, loading, error, reload, total }) {
+function Drop({ data, loading, error, reload }) {
   const { pieces, date } = data
   const samples = pieces.some(isSample)
   const dateLabel = formatDropDate(date)
@@ -217,61 +218,63 @@ function Drop({ data, loading, error, reload, total }) {
         </ul>
       )}
 
-      {total > pieces.length && (
-        <div className="wrap drop-foot">
-          <Link to="/catalogo" className="btn btn-secondary">
-            Ver el catálogo completo <span className="tnum">({total})</span>
-          </Link>
-        </div>
-      )}
     </section>
   )
 }
 
-function Index({ categories, counts, loading }) {
+// The red "Explorá" chapter right under the drop: two ways into the catalog,
+// by category and by size.
+function Explore({ categories, counts, sizes, loading, total }) {
   return (
-    <section className="index on-red" aria-labelledby="index-title">
-      <div className="wrap index-grid">
-        <div>
-          <header className="section-head" data-reveal>
-            <h2 id="index-title" className="section-title">
-              Por categoría
-            </h2>
-          </header>
-          <ul className="cat-list" data-reveal-stagger>
-            {categories.map((c, i) => (
-              <li key={c.key} style={{ '--i': i }}>
-                <Link to={`/catalogo/${c.key}`} className="cat-link">
-                  <span className="cat-name">{c.label}</span>
-                  {!loading && (
-                    <span className="cat-count">
-                      {counts[c.key] || 0} {counts[c.key] === 1 ? 'pieza' : 'piezas'}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <h2 className="index-sub" data-reveal>
-            Cómo comprar
+    <section className="explore on-red" aria-labelledby="explore-title">
+      <div className="wrap">
+        <header className="section-head" data-reveal>
+          <h2 id="explore-title" className="section-title">
+            Explorá la tienda
           </h2>
-          <ol className="steps" data-reveal-stagger>
-            <li style={{ '--i': 0 }}>
-              <h3>Elegí la pieza</h3>
-              <p>Cada prenda lleva su referencia AV en la etiqueta y existe una sola vez.</p>
-            </li>
-            <li style={{ '--i': 1 }}>
-              <h3>Consultá o apartá</h3>
-              <p>Escribí a AVARI por WhatsApp con la referencia, o tocá Apartar en la página de la prenda. Te la guardamos 24 horas.</p>
-            </li>
-            <li style={{ '--i': 2 }}>
-              <h3>Pagá y retirá</h3>
-              <p>Transferencia, depósito o efectivo al retirar. Entregas gratis en el parque de Jinotepe o envío a toda Nicaragua y Costa Rica.</p>
-            </li>
-          </ol>
+          {total > 0 && (
+            <Link to="/catalogo" className="explore-all">
+              Ver todo el catálogo <span className="tnum">({total})</span>
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              </svg>
+            </Link>
+          )}
+        </header>
+        <div className="explore-grid">
+          <div>
+            <h3 className="explore-sub">Por categoría</h3>
+            <ul className="cat-list" data-reveal-stagger>
+              {categories.map((c, i) => (
+                <li key={c.key} style={{ '--i': i }}>
+                  <Link to={`/catalogo/${c.key}`} className="cat-link">
+                    <span className="cat-name">{c.label}</span>
+                    {!loading && (
+                      <span className="cat-count">
+                        {counts[c.key] || 0} {counts[c.key] === 1 ? 'pieza' : 'piezas'}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {sizes.length > 1 && (
+            <div>
+              <h3 className="explore-sub">Por talla</h3>
+              <p className="explore-note">La talla publicada es la real de cada prenda.</p>
+              <ul className="size-list" data-reveal-stagger>
+                {sizes.map(({ size, count }, i) => (
+                  <li key={size} style={{ '--i': i }}>
+                    <Link to={`/catalogo?talla=${encodeURIComponent(size)}`} className="size-chip">
+                      <span className="size-label">{size}</span>
+                      <span className="size-count tnum">{count}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -292,14 +295,15 @@ export default function HomePage({ categories = [], config }) {
     return lead ? { ...d, pieces: [lead, ...d.pieces.filter((p) => p !== lead)] } : d
   }, [items])
   useReveal([loading, dropData.pieces.length, categories.length, sold.length])
+  const sizes = useMemo(() => sizeCounts(items), [items])
   const counts = useMemo(() => items.reduce((acc, i) => ({ ...acc, [i.category]: (acc[i.category] || 0) + 1 }), {}), [items])
 
   return (
     <>
       <Hero whatsappUrl={config?.whatsappUrl} />
       <TrustBar />
-      <Drop data={dropData} loading={loading} error={error} reload={reload} total={items.length} />
-      <SizeShop items={items} />
+      <Drop data={dropData} loading={loading} error={error} reload={reload} />
+      <Explore categories={categories} counts={counts} sizes={sizes} loading={loading} total={items.length} />
       <HangerShowcase
         piece={dropData.pieces.find((p) => p.status === 'available')}
         title={campaign.showcaseTitle}
@@ -307,10 +311,8 @@ export default function HomePage({ categories = [], config }) {
         cta={campaign.cta}
         whatsappUrl={config?.whatsappUrl}
       />
-      <SoldRow items={sold} />
-      <BrandBelt brands={brands} />
-      <Index categories={categories} counts={counts} loading={loading} />
-      <Faq />
+      <Proof brands={brands} sold={sold} />
+      <Help />
       <NextDrop items={items} whatsappUrl={config?.whatsappUrl} instagramHandle={config?.instagramHandle} />
     </>
   )

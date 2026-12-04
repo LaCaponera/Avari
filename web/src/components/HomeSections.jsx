@@ -1,60 +1,12 @@
-import { Link } from 'react-router-dom'
 import { faq } from '../content/store.js'
 import { WhatsAppIcon } from './common.jsx'
 import { PieceCard } from './pieces.jsx'
-import { sortSizes } from '../lib/sizes.js'
 
-export function SizeShop({ items }) {
-  const counts = items.filter((i) => i.status === 'available').reduce((acc, i) => ({ ...acc, [i.size]: (acc[i.size] || 0) + 1 }), {})
-  const sizes = Object.keys(counts).sort(sortSizes)
-  if (sizes.length < 2) return null
-  return (
-    <section className="sizes" aria-labelledby="sizes-title">
-      <div className="wrap sizes-inner" data-reveal>
-        <div>
-          <h2 id="sizes-title" className="sizes-title">
-            Comprá por talla
-          </h2>
-          <p className="sizes-lede">La talla publicada es la real de cada prenda.</p>
-        </div>
-        <ul className="size-list">
-          {sizes.map((s) => (
-            <li key={s}>
-              <Link to={`/catalogo?talla=${encodeURIComponent(s)}`} className="size-chip">
-                <span className="size-label">{s}</span>
-                <span className="size-count tnum">{counts[s]}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  )
-}
-
-export function SoldRow({ items }) {
-  if (!items.length) return null
-  return (
-    <section className="section sold" aria-labelledby="sold-title">
-      <div className="wrap">
-        <header className="drop-head" data-reveal>
-          <h2 id="sold-title" className="drop-title">
-            Se fueron rápido
-          </h2>
-          <p className="section-meta">Piezas vendidas en los últimos días. Cada una existía una sola vez.</p>
-        </header>
-        <ul className="pieces sold-grid" data-reveal-stagger>
-          {items.slice(0, 4).map((item, i) => (
-            <PieceCard key={item.ref} item={item} style={{ '--i': i }} />
-          ))}
-        </ul>
-      </div>
-    </section>
-  )
-}
-
-export function BrandBelt({ brands }) {
-  if (brands.length < 3) return null
+// Social proof chapter: the brands that passed through the store, then the
+// pieces that sold in the last days. One band, one message: good pieces come
+// through here and they go fast.
+export function Proof({ brands, sold }) {
+  if (brands.length < 3 && !sold.length) return null
   const row = (hidden) => (
     <ul className="brand-row" aria-hidden={hidden || undefined}>
       {brands.map((b) => (
@@ -63,28 +15,70 @@ export function BrandBelt({ brands }) {
     </ul>
   )
   return (
-    <section className="brands" aria-label="Marcas que pasaron por Avari">
-      <p className="wrap eyebrow brands-eyebrow">Marcas que pasaron por Avari</p>
-      <div className="brand-belt">
-        {row(false)}
-        {row(true)}
-      </div>
+    <section className="proof" aria-labelledby="proof-title">
+      {brands.length >= 3 && (
+        <div className="brands" aria-label="Marcas que pasaron por Avari">
+          <p className="wrap eyebrow brands-eyebrow">Marcas que pasaron por Avari</p>
+          <div className="brand-belt">
+            {row(false)}
+            {row(true)}
+          </div>
+        </div>
+      )}
+      {sold.length > 0 && (
+        <div className="wrap proof-sold">
+          <header className="drop-head" data-reveal>
+            <h2 id="proof-title" className="drop-title">
+              Se fueron rápido
+            </h2>
+            <p className="section-meta">Vendidas en los últimos días. Cada una existía una sola vez.</p>
+          </header>
+          <ul className="pieces sold-grid" data-reveal-stagger>
+            {sold.slice(0, 4).map((item, i) => (
+              <PieceCard key={item.ref} item={item} style={{ '--i': i }} />
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }
 
-export function Faq() {
+const STEPS = [
+  { title: 'Elegí la pieza', text: 'Cada prenda lleva su referencia AV en la etiqueta y existe una sola vez.' },
+  { title: 'Consultá o apartá', text: 'Escribinos por WhatsApp con la referencia, o tocá Apartar en la página de la prenda. Te la guardamos 24 horas.' },
+  { title: 'Pagá y recibí', text: 'Transferencia, depósito o efectivo al retirar. Entrega gratis en el parque de Jinotepe o envío a toda Nicaragua y Costa Rica.' },
+]
+
+// Help chapter: how buying works, then the questions people ask before buying.
+export function Help() {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
   }
   return (
-    <section className="section faq" aria-labelledby="faq-title" id="preguntas">
+    <section className="section help" aria-labelledby="help-title" id="preguntas">
+      <div className="wrap">
+        <header className="help-head" data-reveal>
+          <p className="eyebrow">Cómo comprar</p>
+          <h2 id="help-title" className="section-title help-title">
+            Tres pasos, <em>sin carrito.</em>
+          </h2>
+        </header>
+        <ol className="help-steps" data-reveal-stagger>
+          {STEPS.map((st, i) => (
+            <li key={st.title} style={{ '--i': i }}>
+              <span className="help-num">{i + 1}</span>
+              <h3>{st.title}</h3>
+              <p>{st.text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
       <div className="wrap faq-grid">
         <header data-reveal>
-          <p className="eyebrow">Antes de comprar</p>
-          <h2 id="faq-title" className="section-title faq-title">
+          <h2 id="faq-title" className="faq-title">
             Preguntas frecuentes
           </h2>
         </header>
@@ -108,7 +102,7 @@ export function Faq() {
 export function NextDrop({ items, whatsappUrl, instagramHandle }) {
   const photos = items.filter((i) => i.photo?.card).slice(0, 4)
   return (
-    <section className="next-drop" aria-labelledby="next-title">
+    <section className="next-drop on-ink" aria-labelledby="next-title">
       <div className="wrap next-grid">
         <div className="next-copy" data-reveal>
           <p className="eyebrow">El próximo drop</p>
@@ -118,12 +112,12 @@ export function NextDrop({ items, whatsappUrl, instagramHandle }) {
           <p className="next-lede">Los drops salen sin aviso. Seguinos en Instagram o escribinos por WhatsApp para enterarte primero.</p>
           <div className="next-actions">
             {instagramHandle && (
-              <a className="btn" href={`https://instagram.com/${instagramHandle}`} target="_blank" rel="noreferrer">
+              <a className="btn btn-light" href={`https://instagram.com/${instagramHandle}`} target="_blank" rel="noreferrer">
                 Seguir @{instagramHandle}
               </a>
             )}
             {whatsappUrl && (
-              <a className="btn btn-secondary" href={whatsappUrl} target="_blank" rel="noreferrer">
+              <a className="btn btn-outline-light" href={whatsappUrl} target="_blank" rel="noreferrer">
                 <WhatsAppIcon size={18} />
                 Avisame por WhatsApp
               </a>

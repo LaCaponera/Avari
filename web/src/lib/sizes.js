@@ -9,3 +9,11 @@ export function sortSizes(a, b) {
   if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb
   return a.localeCompare(b)
 }
+
+// Available pieces per size, in size order: [{ size, count }].
+export function sizeCounts(items) {
+  const counts = items.filter((i) => i.status === 'available').reduce((acc, i) => ({ ...acc, [i.size]: (acc[i.size] || 0) + 1 }), {})
+  return Object.keys(counts)
+    .sort(sortSizes)
+    .map((size) => ({ size, count: counts[size] }))
+}
