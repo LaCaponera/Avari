@@ -8,6 +8,11 @@ if (!config.databaseUrl) {
   console.error('Missing DATABASE_URL. Copy api/.env.example to api/.env and fill it in (or run npm run dev:memory).');
   process.exit(1);
 }
+if (config.isProduction && config.jwtSecret.length < 32) {
+  // A short or missing secret would let anyone forge an owner token.
+  console.error('JWT_SECRET must be at least 32 characters in production.');
+  process.exit(1);
+}
 if (!config.jwtSecret) console.warn('JWT_SECRET missing: nobody can log in.');
 
 await connectPostgres(config.databaseUrl);
