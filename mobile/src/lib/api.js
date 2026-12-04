@@ -1,3 +1,4 @@
+import { isOnline } from '../data/network';
 import { API_URL } from './config';
 
 export class ApiError extends Error {
@@ -7,6 +8,9 @@ export class ApiError extends Error {
     this.body = body;
   }
 }
+
+// status 0 = the request never got an answer (no signal, server unreachable, timeout).
+export const isNetworkError = (err) => err instanceof ApiError && err.status === 0;
 
 let authToken = null;
 let onUnauthorized = () => {};
@@ -19,7 +23,10 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
 }
 
-async function request(path, { method = 'GET', json, formData, timeoutMs = 30000 } = {}) {
+// The only place in the app that talks HTTP. Screens never call it directly:
+// they go through a ViewModel (src/viewmodels).
+async function request(path, { method = 'GET', json, formData, timeoutMs = 30000, signal } = {}) {
+  if (!isOnline()) throw new ApiError(0, null); // fail fast instead of waiting for a timeout
   const headers = { Accept: 'application/json' };
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
   let body;
@@ -32,13 +39,17 @@ async function request(path, { method = 'GET', json, formData, timeoutMs = 30000
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel); // the screen went away
   let res;
   try {
     res = await fetch(`${API_URL}/api${path}`, { method, headers, body, signal: controller.signal });
-  } catch {
+  } catch (err) {
+    if (signal?.aborted) throw err;
     throw new ApiError(0, null);
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
   }
 
   const data = res.status === 204 ? null : await res.json().catch(() => null);
@@ -48,10 +59,12 @@ async function request(path, { method = 'GET', json, formData, timeoutMs = 30000
 }
 
 export const api = {
-  login: (password) => request('/auth/login', { method: 'POST', json: { password } }),
-  summary: () => request('/admin/summary'),
-  items: (status) => request(`/admin/items${status ? `?status=${status}` : ''}`),
-  item: (id) => request(`/admin/items/${id}`),
+  // client: 'mobile' → the API returns the token in the body (the website gets an HttpOnly cookie instead).
+  login: (email, password) => request('/auth/login', { method: 'POST', json: { email, password, client: 'mobile' } }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  summary: (signal) => request('/admin/summary', { signal }),
+  items: (status, signal) => request(`/admin/items${status ? `?status=${encodeURIComponent(status)}` : ''}`, { signal }),
+  item: (id, signal) => request(`/admin/items/${encodeURIComponent(id)}`, { signal }),
   // Upload + Instagram can take a while on a slow connection.
   createItem: (formData) => request('/admin/items', { method: 'POST', formData, timeoutMs: 120000 }),
   updateItem: (id, fields) => request(`/admin/items/${id}`, { method: 'PATCH', json: fields }),
@@ -60,7 +73,7 @@ export const api = {
   markAvailable: (id) => request(`/admin/items/${id}/available`, { method: 'POST' }),
   publishInstagram: (id) => request(`/admin/items/${id}/instagram`, { method: 'POST', timeoutMs: 90000 }),
   markSharedManually: (id) => request(`/admin/items/${id}/instagram/manual`, { method: 'POST' }),
-  orders: (status) => request(`/admin/orders${status ? `?status=${status}` : ''}`),
+  orders: (status, signal) => request(`/admin/orders${status ? `?status=${encodeURIComponent(status)}` : ''}`, { signal }),
   confirmOrder: (id) => request(`/admin/orders/${id}/confirm`, { method: 'POST' }),
   cancelOrder: (id) => request(`/admin/orders/${id}/cancel`, { method: 'POST' }),
 };

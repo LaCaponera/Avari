@@ -1,92 +1,69 @@
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+// One garment. View only: useItemViewModel validates the id (deep links
+// included), loads with the offline cache, and runs every action.
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Alert, Image, Linking, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { QueuedTag, StateBanner } from '../../components/status';
 import { Button, StatusBadge } from '../../components/ui';
-import { api } from '../../lib/api';
 import { WEB_URL } from '../../lib/config';
-import { copyCaption, shareToInstagram } from '../../lib/instagramShare';
-import { useSummary } from '../../lib/summary';
 import { CHANNEL_LABELS, colors, SALE_CHANNELS } from '../../lib/theme';
+import { useItemViewModel } from '../../viewmodels/useItemViewModel';
 
 export default function ItemScreen() {
   const { id, created } = useLocalSearchParams();
   const router = useRouter();
-  const { summary, refresh: refreshSummary } = useSummary();
-  const igConfigured = Boolean(summary?.instagramConfigured);
+  const vm = useItemViewModel(typeof id === 'string' ? id : '');
+  const { width, height } = useWindowDimensions();
+  const item = vm.item;
 
-  const [item, setItem] = useState(null);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(null); // name of the running action
-  const [shared, setShared] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setItem((await api.item(id)).item);
-      setError(null);
-    } catch (e) {
-      setError(e.message);
-    }
-  }, [id]);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
-
-  async function run(name, fn) {
-    setBusy(name);
-    try {
-      const result = await fn();
-      if (result?.item) setItem(result.item);
-      refreshSummary();
-      return result;
-    } catch (e) {
-      Alert.alert('No se pudo completar', e.message);
-      load();
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  if (error && !item) {
+  if (!vm.valid) {
     return (
       <View style={styles.center}>
-        <Text style={styles.error}>{error}</Text>
-        <Button title="Reintentar" onPress={load} variant="secondary" />
+        <Text style={styles.error}>Este enlace no corresponde a ninguna prenda.</Text>
+        <Button title="Ir al inventario" onPress={() => router.replace('/')} variant="secondary" />
       </View>
     );
   }
   if (!item) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.brand} />
+      <View style={{ flex: 1 }}>
+        <StateBanner state={vm} onRetry={vm.reload} />
       </View>
     );
   }
 
+  const busy = vm.busy;
   const ig = item.instagram;
   const onInstagram = ig.status === 'published' || ig.status === 'manual';
+  const photoStyle = width > height ? { width: Math.min(height * 0.7, 360), alignSelf: 'center' } : null;
+
+  // Wraps an action: errors become an alert, queued actions say so.
+  async function act(fn) {
+    try {
+      const r = await fn();
+      if (r?.queued) Alert.alert('Guardado sin conexión', 'Se enviará solo cuando vuelva la señal.');
+      return r;
+    } catch (e) {
+      Alert.alert('No se pudo completar', e.message);
+      vm.reload();
+      return null;
+    }
+  }
 
   function chooseChannel() {
-    Alert.alert(
-      `¿Dónde se vendió ${item.ref}?`,
-      'La prenda dejará de aparecer como disponible en la web.',
-      [
-        ...SALE_CHANNELS.map((c) => ({ text: c.label, onPress: () => run('sell', () => api.sell(item.id, c.key)) })),
-        { text: 'Cancelar', style: 'cancel' },
-      ],
-    );
+    Alert.alert(`¿Dónde se vendió ${item.ref}?`, 'La prenda dejará de aparecer como disponible en la web.', [
+      ...SALE_CHANNELS.map((c) => ({ text: c.label, onPress: () => act(() => vm.sell(c.key)) })),
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
   }
 
   function editPrice() {
-    if (Platform.OS !== 'ios') return;
+    if (Platform.OS !== 'ios' || item.status !== 'available') return;
     Alert.prompt(
       'Cambiar precio',
       `Precio actual: ${item.priceLabel}`,
       (value) => {
         const price = Number(String(value).replace(/\D/g, ''));
-        if (price > 0) run('price', () => api.updateItem(item.id, { priceCordobas: price }));
+        if (price > 0) act(() => vm.updatePrice(price));
       },
       'plain-text',
       String(item.priceCordobas),
@@ -101,28 +78,25 @@ export default function ItemScreen() {
         text: 'Eliminar',
         style: 'destructive',
         onPress: async () => {
-          const ok = await run('delete', () => api.deleteItem(item.id).then(() => true));
-          if (ok) router.back();
+          if (await act(vm.remove)) router.back();
         },
       },
     ]);
   }
 
   async function assistedShare() {
-    setBusy('share');
     try {
-      await shareToInstagram(item);
-      setShared(true);
+      await vm.shareToInstagram();
     } catch (e) {
       Alert.alert('No se pudo abrir Compartir', e.message);
-    } finally {
-      setBusy(null);
     }
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={[styles.content, { maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
       <Stack.Screen options={{ title: item.ref }} />
+      <StateBanner state={vm} onRetry={vm.reload} />
+      {item.queued && <QueuedTag />}
 
       {created === '1' && (
         <View style={styles.banner}>
@@ -137,7 +111,7 @@ export default function ItemScreen() {
         </View>
       )}
 
-      <Image source={{ uri: item.photo.large }} style={styles.photo} />
+      <Image source={{ uri: item.photo.large }} style={[styles.photo, photoStyle]} />
 
       <View style={styles.header}>
         <StatusBadge status={item.status} />
@@ -173,12 +147,12 @@ export default function ItemScreen() {
 
           {ig.permalink && <Button title="Ver post en Instagram" variant="secondary" onPress={() => Linking.openURL(ig.permalink)} />}
 
-          {!onInstagram && igConfigured && (
+          {!onInstagram && vm.igConfigured && vm.online && (
             <Button
               title={ig.status === 'failed' ? 'Reintentar publicación automática' : 'Publicar en Instagram automáticamente'}
               variant="instagram"
               loading={busy === 'publish'}
-              onPress={() => run('publish', () => api.publishInstagram(item.id))}
+              onPress={() => act(vm.publishInstagram)}
             />
           )}
 
@@ -186,19 +160,19 @@ export default function ItemScreen() {
             <>
               <Button
                 title="Compartir en Instagram"
-                variant={igConfigured ? 'secondary' : 'instagram'}
+                variant={vm.igConfigured ? 'secondary' : 'instagram'}
                 loading={busy === 'share'}
                 onPress={assistedShare}
               />
               <Text style={styles.help}>
                 El texto se copia solo. En la hoja de compartir elegí Instagram → Feed y pegá el texto en la descripción.
               </Text>
-              {shared && (
+              {vm.shared && (
                 <Button
                   title="Ya lo publiqué en Instagram"
                   variant="secondary"
                   loading={busy === 'manual'}
-                  onPress={() => run('manual', () => api.markSharedManually(item.id))}
+                  onPress={() => act(vm.markSharedManually)}
                 />
               )}
             </>
@@ -208,7 +182,7 @@ export default function ItemScreen() {
             title="Copiar texto del post"
             variant="secondary"
             onPress={async () => {
-              await copyCaption(item);
+              await vm.copyCaption();
               Alert.alert('Texto copiado', item.caption);
             }}
           />
@@ -218,7 +192,7 @@ export default function ItemScreen() {
       {/* Sale */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Venta</Text>
-        {item.status === 'available' && (
+        {item.status === 'available' && !item.queued && (
           <>
             <Button title="Marcar como vendida" variant="accent" loading={busy === 'sell'} onPress={chooseChannel} />
             <Text style={styles.help}>Usalo cuando vendas por Instagram, WhatsApp o en persona.</Text>
@@ -235,18 +209,19 @@ export default function ItemScreen() {
             title="Volver a poner disponible"
             variant="secondary"
             loading={busy === 'available'}
-            onPress={() => run('available', () => api.markAvailable(item.id))}
+            onPress={() => act(vm.markAvailable)}
           />
         )}
         <Button title="Ver en la web" variant="secondary" onPress={() => Linking.openURL(`${WEB_URL}/p/${item.ref}`)} />
       </View>
 
       {item.status !== 'reserved' && (
-        <Button title="Eliminar prenda" variant="danger" loading={busy === 'delete'} onPress={remove} style={{ marginTop: 8 }} />
+        <Button title="Eliminar prenda" variant="danger" loading={busy === 'delete'} onPress={remove} disabled={!vm.online} style={{ marginTop: 8 }} />
       )}
     </ScrollView>
   );
 }
+
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 48, gap: 14 },

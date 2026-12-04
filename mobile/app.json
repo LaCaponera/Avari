@@ -3,11 +3,11 @@
     "name": "Avari",
     "slug": "avari",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
       "bundleIdentifier": "ni.avari.app"
     },
     "android": {

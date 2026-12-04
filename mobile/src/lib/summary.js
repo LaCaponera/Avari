@@ -1,23 +1,31 @@
+// Overview used across tabs: pending orders badge, counts, categories, and
+// whether Instagram publishing is configured. Cached (encrypted) so the
+// "Nueva prenda" form still has its categories without connection.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { openLocalStore } from '../data/localStore';
+import { useSync } from '../viewmodels/SyncProvider';
 import { api } from './api';
 import { useAuth } from './auth';
 
 const SummaryContext = createContext(null);
 const POLL_MS = 20000;
 
-// Polls the overview (pending orders, counts) while the app is open so the
-// Pedidos tab shows a badge as soon as a customer reserves on the website.
 export function SummaryProvider({ children }) {
   const { token } = useAuth();
+  const { online, revision } = useSync();
   const [summary, setSummary] = useState(null);
   const timer = useRef(null);
 
   const refresh = useCallback(async () => {
+    const store = await openLocalStore();
     try {
-      setSummary(await api.summary());
+      const fresh = await api.summary();
+      setSummary(fresh);
+      store.write('summary', fresh);
     } catch {
-      // Keep the last known value; screens show their own errors.
+      const saved = await store.read('summary');
+      if (saved) setSummary((s) => s || saved.data);
     }
   }, []);
 
@@ -29,16 +37,17 @@ export function SummaryProvider({ children }) {
     const start = () => {
       refresh();
       clearInterval(timer.current);
-      timer.current = setInterval(refresh, POLL_MS);
+      if (online) timer.current = setInterval(refresh, POLL_MS);
     };
     const stop = () => clearInterval(timer.current);
     start();
+    // Backgrounded: stop polling (battery, data). Foreground: refresh at once.
     const sub = AppState.addEventListener('change', (s) => (s === 'active' ? start() : stop()));
     return () => {
       stop();
       sub.remove();
     };
-  }, [refresh, token]);
+  }, [refresh, token, online, revision]);
 
   return <SummaryContext.Provider value={{ summary, refresh }}>{children}</SummaryContext.Provider>;
 }
