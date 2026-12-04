@@ -27,8 +27,9 @@ export const campaign = {
   headline: 'Segunda mano, primera elección.',
   lede: 'Prendas de marca elegidas una por una. Hay una sola unidad de cada pieza: cuando se va, se fue.',
   cta: 'Ver el último drop',
-  // Option C (the steel hanger section).
-  showcaseLede: 'Cada prenda cuelga aquí una sola vez. La etiqueta te dice cuál es la pieza del drop.',
+  // Option C (the steel hanger section): why the selection is worth it.
+  showcaseTitle: 'Revisada, lavada y verificada.',
+  showcaseLede: 'Antes de publicar una prenda verificamos que sea auténtica, la lavamos y la revisamos pieza por pieza. Después cuelga aquí una sola vez.',
 };
 
 // The latest drop (the section right after the hero).

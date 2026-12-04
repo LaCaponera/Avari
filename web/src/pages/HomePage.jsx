@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApi } from '../useApi.js'
@@ -9,6 +9,7 @@ import { PieceCard, PieceSkeletons } from '../components/pieces.jsx'
 import HangerShowcase from '../components/HangerShowcase.jsx'
 import { WhatsAppIcon } from '../components/common.jsx'
 import { useReveal } from '../useReveal.js'
+import { useMarquee } from '../components/Marquee.jsx'
 import { useTitle } from '../useTitle.js'
 
 function Hero({ whatsappUrl }) {
@@ -72,86 +73,58 @@ function Hero({ whatsappUrl }) {
   )
 }
 
-// Horizontal drop: native scroll with snap (touch and trackpad), arrows, and
-// mouse drag on desktop.
-function useCarousel() {
-  const trackRef = useRef(null)
-  const [edges, setEdges] = useState({ start: true, end: false })
+const TRUST = [
+  {
+    label: 'Autenticidad verificada',
+    icon: <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Zm-3.2 9.2 2.3 2.3 4.3-4.6" />,
+  },
+  {
+    label: 'Lavada antes de publicarse',
+    icon: <path d="M7 4h10l1 3H6l1-3Zm-2 3h14v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7Zm7 3.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />,
+  },
+  {
+    label: 'Revisada pieza por pieza',
+    icon: <path d="M10.5 4a6.5 6.5 0 1 0 4 11.6L19 20m-8.5-9.5 1.6 1.6 3-3.2" />,
+  },
+  {
+    label: 'Una sola unidad de cada prenda',
+    icon: <path d="M12 3v3m0 0a2 2 0 1 1 0 4M4 20h16L12 12 4 20Z" />,
+  },
+]
 
-  useEffect(() => {
-    const track = trackRef.current
-    if (!track) return undefined
-    const update = () => {
-      const max = track.scrollWidth - track.clientWidth - 2
-      setEdges({ start: track.scrollLeft <= 2, end: track.scrollLeft >= max })
-    }
-    update()
-    track.addEventListener('scroll', update, { passive: true })
-    const ro = new ResizeObserver(update)
-    ro.observe(track)
-
-    // Mouse drag (touch already scrolls natively).
-    let down = null
-    let moved = false
-    const onDown = (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0) return
-      down = { x: e.clientX, left: track.scrollLeft }
-      moved = false
-    }
-    const onMove = (e) => {
-      if (!down) return
-      const dx = e.clientX - down.x
-      if (!moved && Math.abs(dx) > 6) {
-        moved = true
-        track.classList.add('is-dragging')
-      }
-      if (moved) track.scrollLeft = down.left - dx
-    }
-    const onUp = () => {
-      if (!down) return
-      down = null
-      track.classList.remove('is-dragging')
-    }
-    // A drag must not open the piece it started on.
-    const onClick = (e) => {
-      if (moved) {
-        e.preventDefault()
-        e.stopPropagation()
-        moved = false
-      }
-    }
-    track.addEventListener('pointerdown', onDown)
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    track.addEventListener('click', onClick, true)
-    return () => {
-      track.removeEventListener('scroll', update)
-      ro.disconnect()
-      track.removeEventListener('pointerdown', onDown)
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      track.removeEventListener('click', onClick, true)
-    }
-  }, [])
-
-  const step = (dir) => {
-    const track = trackRef.current
-    if (!track) return
-    const card = track.querySelector('.piece')
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0
-    const by = card ? (card.offsetWidth + gap) * Math.max(1, Math.floor(track.clientWidth / (card.offsetWidth + gap)) - 1) : track.clientWidth * 0.8
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    track.scrollBy({ left: dir * by, behavior: reduce ? 'auto' : 'smooth' })
-  }
-  return { trackRef, edges, step }
+function TrustBar() {
+  return (
+    <section className="trust" aria-label="Lo que hacemos con cada prenda">
+      <ul className="wrap trust-list">
+        {TRUST.map((t) => (
+          <li key={t.label}>
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {t.icon}
+            </svg>
+            {t.label}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 function Drop({ data, loading, error, reload, total }) {
   const { pieces, date } = data
   const samples = pieces.some(isSample)
   const dateLabel = formatDropDate(date)
-  const { trackRef, edges, step } = useCarousel()
-  const showArrows = !error && (loading || pieces.length > 1)
+  const { trackRef, copies, auto, userPaused, togglePause, step } = useMarquee({ count: loading ? 0 : pieces.length })
+  const showArrows = !error && !loading && pieces.length > 1
 
   return (
     <section id="drop" className="section drop" aria-labelledby="drop-title">
@@ -168,12 +141,31 @@ function Drop({ data, loading, error, reload, total }) {
           )}
           {showArrows && (
             <div className="drop-arrows">
-              <button type="button" className="arrow-btn" onClick={() => step(-1)} disabled={edges.start} aria-label="Piezas anteriores">
+              {auto && (
+                <button
+                  type="button"
+                  className="arrow-btn"
+                  onClick={togglePause}
+                  aria-pressed={userPaused}
+                  aria-label={userPaused ? 'Reanudar el movimiento' : 'Pausar el movimiento'}
+                >
+                  {userPaused ? (
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                      <path d="M4.5 2.8v10.4L13 8 4.5 2.8Z" fill="currentColor" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                      <path d="M5 3v10M11 3v10" stroke="currentColor" strokeWidth="2" />
+                    </svg>
+                  )}
+                </button>
+              )}
+              <button type="button" className="arrow-btn" onClick={() => step(-1)} aria-label="Piezas anteriores">
                 <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                   <path d="M13 8H3m4.5-4.5L3 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
                 </svg>
               </button>
-              <button type="button" className="arrow-btn" onClick={() => step(1)} disabled={edges.end} aria-label="Piezas siguientes">
+              <button type="button" className="arrow-btn" onClick={() => step(1)} aria-label="Piezas siguientes">
                 <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                   <path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
                 </svg>
@@ -182,8 +174,7 @@ function Drop({ data, loading, error, reload, total }) {
           )}
           {samples && (
             <p className="demo-note">
-              Piezas de muestra para probar la tienda: no son inventario. Las prendas reales aparecen aquí en cuanto se
-              publican desde la app.
+              Piezas de muestra para probar la tienda: no son inventario. Las prendas reales aparecen aquí en cuanto se publican desde la app.
             </p>
           )}
         </header>
@@ -205,8 +196,23 @@ function Drop({ data, loading, error, reload, total }) {
           </div>
         </div>
       ) : (
-        <ul className="drop-track" ref={trackRef} aria-busy={loading || undefined} aria-label={`${dropConfig.title}: desplazá para ver más`} tabIndex={0} data-reveal-stagger>
-          {loading ? <PieceSkeletons count={5} /> : pieces.map((item, i) => <PieceCard key={item.ref} item={item} eager={i < 3} style={{ '--i': i }} />)}
+        <ul
+          className={`drop-track${auto ? ' is-marquee' : ''}`}
+          ref={trackRef}
+          aria-busy={loading || undefined}
+          aria-label={`${dropConfig.title}: desplazá para ver más`}
+          tabIndex={0}
+          data-reveal-stagger
+        >
+          {loading ? (
+            <PieceSkeletons count={5} />
+          ) : (
+            Array.from({ length: copies }, (_, c) =>
+              pieces.map((item, i) => (
+                <PieceCard key={`${c}-${item.ref}`} item={item} eager={c === 0 && i < 3} style={{ '--i': c === 0 ? i : 6 }} copy={c > 0} />
+              )),
+            )
+          )}
         </ul>
       )}
 
@@ -248,7 +254,9 @@ function Index({ categories, counts, loading }) {
         </div>
 
         <div>
-          <h2 className="index-sub" data-reveal>Cómo comprar</h2>
+          <h2 className="index-sub" data-reveal>
+            Cómo comprar
+          </h2>
           <ol className="steps" data-reveal-stagger>
             <li style={{ '--i': 0 }}>
               <h3>Elegí la pieza</h3>
@@ -285,10 +293,11 @@ export default function HomePage({ categories = [], config }) {
   return (
     <>
       <Hero whatsappUrl={config?.whatsappUrl} />
+      <TrustBar />
       <Drop data={dropData} loading={loading} error={error} reload={reload} total={items.length} />
       <HangerShowcase
         piece={dropData.pieces.find((p) => p.status === 'available')}
-        headline={campaign.headline}
+        title={campaign.showcaseTitle}
         lede={campaign.showcaseLede}
         cta={campaign.cta}
         whatsappUrl={config?.whatsappUrl}

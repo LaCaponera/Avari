@@ -201,7 +201,7 @@ a { color: inherit; }
   isolation: isolate;
   overflow: hidden;
   border-radius: clamp(14px, 1.6vw, 22px);
-  height: clamp(540px, calc(100svh - var(--header-h) - 200px), 700px);
+  height: clamp(520px, calc(100svh - var(--header-h) - 250px), 700px);
   display: flex;
   align-items: center;
   background: var(--paper-2);
@@ -857,36 +857,108 @@ a { color: inherit; }
 .showcase-panel {
   position: relative;
   overflow: hidden;
+  width: min(100%, (100svh - var(--header-h) - 40px) * 1.5); /* hugs the 3:2 render: no empty band at the sides */
+  margin-inline: auto;
   border-radius: clamp(16px, 1.8vw, 24px);
   background: #f3eee5; /* sampled from the render's backdrop so the edges disappear */
 }
-.showcase-media { position: relative; aspect-ratio: 3 / 2; overflow: hidden; }
-.showcase-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 40%; }
-.showcase-callouts { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; pointer-events: none; }
-.showcase-callouts li {
+/* Always 3:2, so the tag and callouts (in % of the render) stay in place. Its
+   width is capped so the whole panel fits on screen while the scene plays. */
+.showcase-media {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  width: min(100%, (100svh - var(--header-h) - 40px) * 1.5);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.sc-stage { position: absolute; inset: 0; }
+.showcase-media picture { position: absolute; inset: 0; overflow: hidden; }
+.showcase-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 56% 47%; }
+
+/* The hang tag. Pivot = its top center, where the string meets the grommet. */
+.sc-tag {
+  position: absolute;
+  left: 56.49%;
+  top: 47.4%;
+  width: 5.92%;
+  height: 21.7%;
+  translate: -50% 0;
+  rotate: -14.45deg;
+  transform-origin: 50% 0;
+  perspective: 60cqw;
+  z-index: 1;
+}
+.sc-tag-card { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.sc-tag-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 7% / 3%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0.3cqw 0.5cqw 0.9cqw rgb(60 20 20 / 0.22);
+}
+.sc-tag-front {
+  background: #6b1a22;
+  /* stitched edge */
+  outline: 1px dashed rgb(246 238 230 / 0.22);
+  outline-offset: -0.45cqw;
+}
+.sc-tag-back {
+  transform: rotateY(180deg);
+  background: var(--red-ink);
+  color: var(--ink);
+  justify-content: flex-start;
+  padding: 2.6cqw 0.3cqw 0;
+  gap: 0.35cqw;
+  text-align: center;
+}
+.sc-grommet {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  width: 1.5cqw;
+  height: 1.5cqw;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: #f3eee5;
+  box-shadow: 0 0 0 0.28cqw #c9c5bf, inset 0 0.1cqw 0.2cqw rgb(0 0 0 / 0.3);
+}
+.sc-tag-ref { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-weight: 600; font-size: 1.02cqw; letter-spacing: 0.02em; }
+.sc-tag-rule { width: 60%; height: 0.14cqw; background: var(--red); }
+.sc-tag-size { font-size: 0.85cqw; color: var(--ink-2); }
+.sc-tag-price { font-family: var(--serif); font-size: 1.25cqw; }
+
+/* Promises and the piece, to the right of the tag. */
+.showcase-callouts { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; pointer-events: none; z-index: 2; }
+.sc-callout {
   position: absolute;
   left: 66%;
   display: grid;
   gap: 2px;
-  padding: 8px 12px;
+  padding: 0.6cqw 0.9cqw;
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 1px 0 rgb(30 28 26 / 0.04);
 }
-.showcase-callouts li:nth-child(1) { top: 47%; }
-.showcase-callouts li:nth-child(2) { top: 55.5%; }
+.sc-callout-1 { top: 41%; }
+.sc-callout-2 { top: 49.5%; }
+.sc-callout-3 { top: 58%; }
+.sc-lead { position: absolute; right: 100%; top: 50%; width: 3.6cqw; height: 1px; background: var(--ink); opacity: 0.4; transform-origin: right; }
 .callout-label {
   font-family: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  font-size: 11px;
+  font-size: max(10px, 0.78cqw);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-2);
 }
-.callout-value { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.callout-value { font-size: max(12px, 1.06cqw); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 .showcase-copy {
   position: absolute;
-  left: 0; right: 0; bottom: clamp(32px, 5vw, 72px);
+  left: 0; right: 0; bottom: 5.5%;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -896,22 +968,62 @@ a { color: inherit; }
 .showcase-title {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(2.4rem, 5.9vw, 5.6rem);
+  font-size: clamp(2.2rem, 5.4cqw, 5.4rem);
   line-height: 1;
   letter-spacing: -0.03em;
 }
-.showcase-lede { margin-top: 14px; max-width: 46ch; font-size: 18px; line-height: 1.5; color: var(--ink-2); }
-.showcase-actions { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.showcase-lede { margin-top: 1.1cqw; max-width: 48ch; font-size: clamp(15px, 1.3cqw, 18px); line-height: 1.5; color: var(--ink-2); }
+.showcase-actions { margin-top: 2cqw; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .showcase-wa { border-color: var(--line); border-width: 1.5px; }
-@media (max-width: 760px) {
-  .showcase-copy { position: static; padding: 4px 20px 32px; }
-  .showcase-title { font-size: clamp(2rem, 9.4vw, 2.8rem); }
-  .showcase-lede { font-size: 16px; }
-  .showcase-actions { align-self: stretch; }
-  .showcase-actions .btn { flex: 1 1 100%; }
-  .showcase-callouts li { left: auto; right: 4%; padding: 5px 9px; border-radius: 6px; }
-  .showcase-callouts li:nth-child(1) { top: 30%; }
-  .showcase-callouts li:nth-child(2) { top: 54%; }
-  .callout-label { font-size: 10px; }
-  .callout-value { font-size: 13px; }
+
+/* Reduced motion: no scene; the tag already shows the piece. */
+@media (prefers-reduced-motion: reduce) {
+  .sc-tag-card { transform: rotateY(180deg); }
 }
+
+@media (max-width: 760px) {
+  .showcase-panel { width: 100%; }
+  .showcase-media { width: 100%; container-type: normal; aspect-ratio: auto; }
+  .sc-stage { position: relative; inset: auto; aspect-ratio: 3 / 2; }
+  .sc-tag { perspective: 400px; }
+  .sc-tag-back { padding-top: 14px; }
+  .sc-tag-ref, .sc-tag-size, .sc-tag-price, .sc-tag-rule { display: none; }
+  .sc-grommet { width: 6px; height: 6px; box-shadow: 0 0 0 1.5px #c9c5bf; }
+  .showcase-callouts { position: static; display: grid; gap: 8px; padding: 14px 20px 0; }
+  .sc-callout { position: static; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; }
+  .sc-lead { display: none; }
+  .callout-label { font-size: 10.5px; }
+  .callout-value { font-size: 14px; }
+  .showcase-copy { position: static; padding: 22px 20px 30px; }
+  .showcase-title { font-size: clamp(2rem, 9.4vw, 2.8rem); }
+  .showcase-lede { font-size: 16px; margin-top: 12px; }
+  .showcase-actions { align-self: stretch; margin-top: 22px; }
+  .showcase-actions .btn { flex: 1 1 100%; }
+}
+
+/* -------------------------------------------------------------- trust bar */
+.trust { padding-top: clamp(14px, 1.6vw, 22px); }
+.trust-list {
+  list-style: none;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.trust-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ink);
+  padding-block: 14px;
+}
+.trust-list svg { color: var(--red); flex: none; }
+@media (max-width: 980px) { .trust-list { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; } }
+@media (max-width: 640px) { .trust-list { gap: 0 14px; } .trust-list li { font-size: 13px; gap: 8px; padding-block: 10px; } .trust-list svg { width: 18px; height: 18px; } }
+
+/* -------------------------------------------------------------- moving drop */
+.drop-track.is-marquee { scroll-snap-type: none; }
+.drop-track.is-marquee > li { scroll-snap-align: none; }

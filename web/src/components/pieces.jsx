@@ -129,10 +129,12 @@ export function RefTag({ refCode }) {
   )
 }
 
-export function PieceCard({ item, eager = false, featured = false, style }) {
+// copy: a repeat inside the moving drop. Hidden from screen readers and from
+// the keyboard; the first copy is the real list.
+export function PieceCard({ item, eager = false, featured = false, style, copy = false }) {
   const reserved = item.status === 'reserved'
   return (
-    <li className={`piece${reserved ? ' piece-reserved' : ''}${featured ? ' piece-featured' : ''}`} style={style}>
+    <li className={`piece${reserved ? ' piece-reserved' : ''}${featured ? ' piece-featured' : ''}`} style={style} aria-hidden={copy || undefined} inert={copy || undefined}>
       <div className="piece-tile">
         <PieceMedia item={item} eager={eager} size={featured ? 'large' : 'card'} />
         <RefTag refCode={item.ref} />
