@@ -129,13 +129,19 @@ export function RefTag({ refCode }) {
   )
 }
 
-export function PieceCard({ item, eager = false, featured = false }) {
+export function PieceCard({ item, eager = false, featured = false, style }) {
   const reserved = item.status === 'reserved'
   return (
-    <li className={`piece${reserved ? ' piece-reserved' : ''}${featured ? ' piece-featured' : ''}`}>
+    <li className={`piece${reserved ? ' piece-reserved' : ''}${featured ? ' piece-featured' : ''}`} style={style}>
       <div className="piece-tile">
         <PieceMedia item={item} eager={eager} size={featured ? 'large' : 'card'} />
         <RefTag refCode={item.ref} />
+        <span className="piece-view" aria-hidden="true">
+          Ver pieza
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+        </span>
         {isSample(item) && <span className="piece-sample">Muestra</span>}
         {reserved && <span className="piece-state">Apartada</span>}
       </div>

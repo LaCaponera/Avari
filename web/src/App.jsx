@@ -52,7 +52,7 @@ export default function App() {
       <SiteHeader config={config} />
       <main id="contenido" className="site-main" tabIndex={-1}>
         <Routes>
-          <Route path="/" element={<HomePage categories={categories} />} />
+          <Route path="/" element={<HomePage categories={categories} config={config} />} />
           <Route path="/catalogo" element={<CatalogPage categories={categories} />} />
           <Route path="/catalogo/:category" element={<CatalogPage categories={categories} />} />
           <Route path="/c/:category" element={<LegacyCategory />} />

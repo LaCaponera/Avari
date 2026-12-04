@@ -32,6 +32,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 export const COLORS = {
   ink: '#1e1c1a',
   steel: '#77716a',
+  brushed: '#b8b3ab', // steel finish: arms
+  chrome: '#d9d6d0', // steel finish: hook and bar
   red: '#6c1316',
   cream: '#f6eee6',
 }
@@ -150,13 +152,18 @@ async function tagTextures(piece) {
 const tagFace = (map) =>
   new MeshBasicMaterial({ map, toneMapped: false })
 
-export async function buildHanger(piece) {
+// finish: 'lacquer' (charcoal arms, the original) or 'steel' (brushed steel
+// arms, used by the home page feature section).
+export async function buildHanger(piece, { finish = 'lacquer' } = {}) {
   const root = new Group() // pivot = hook top, on the rail
   const body = new Group()
   root.add(body)
 
-  const lacquer = new MeshStandardMaterial({ color: COLORS.ink, roughness: 0.32, metalness: 0.05 })
-  const steel = new MeshStandardMaterial({ color: COLORS.steel, roughness: 0.28, metalness: 1 })
+  const lacquer =
+    finish === 'steel'
+      ? new MeshStandardMaterial({ color: COLORS.brushed, roughness: 0.24, metalness: 1 })
+      : new MeshStandardMaterial({ color: COLORS.ink, roughness: 0.32, metalness: 0.05 })
+  const steel = new MeshStandardMaterial({ color: finish === 'steel' ? COLORS.chrome : COLORS.steel, roughness: finish === 'steel' ? 0.12 : 0.28, metalness: 1 })
   const redSide = new MeshBasicMaterial({ color: '#4a0d0f', toneMapped: false })
 
   // Hook: rises from the neck, curls over the rail and opens on the far side.
@@ -227,9 +234,23 @@ export function applyPose(parts, p, t, pointerX = 0) {
   return leave
 }
 
+// Pose for the home feature section: p runs 0..1 while the section is pinned.
+// The hanger makes one full turn (it ends facing front again) and the tag
+// flips on the way, so the piece's ref, size and price face the viewer.
+export function applyFeaturePose(parts, p, t, pointerX = 0) {
+  const turn = smooth(0.02, 0.62, p)
+  const flip = smooth(0.18, 0.42, p)
+  const idle = Math.sin(t * 0.9) * 0.03
+  parts.body.rotation.y = -Math.PI * 2 * turn + pointerX * 0.15 + Math.sin(t * 0.45) * 0.05
+  parts.root.rotation.z = idle
+  parts.tagPivot.rotation.y = Math.PI * flip
+  parts.tagPivot.rotation.z = 0.22 * Math.sin(Math.PI * smooth(0.0, 0.5, p)) - idle * 0.6
+  return 0
+}
+
 // Creates the live stage inside `host` (a positioned element). `probe` is an
 // element whose box gives the anchor (left), rail (top) and hanger width.
-export async function createStage({ host, probe, piece, onReady }) {
+export async function createStage({ host, probe, piece, onReady, mode = 'hero', finish = 'lacquer' }) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = ACESFilmicToneMapping
@@ -245,7 +266,7 @@ export async function createStage({ host, probe, piece, onReady }) {
   key.position.set(-2, 3, 4)
   scene.add(key)
 
-  const parts = await buildHanger(piece)
+  const parts = await buildHanger(piece, { finish })
   scene.add(parts.root)
 
   const FOV = 18
@@ -275,7 +296,7 @@ export async function createStage({ host, probe, piece, onReady }) {
   let progress = 0
   let pointerX = 0
   function render(t) {
-    const leave = applyPose(parts, progress, t, pointerX)
+    const leave = mode === 'feature' ? applyFeaturePose(parts, progress, t, pointerX) : applyPose(parts, progress, t, pointerX)
     const s = layout.size * (1 - 0.4 * leave)
     parts.root.scale.setScalar(s)
     parts.root.position.set(layout.x + leave * layout.w * (layout.w < 640 ? 0.04 : 0.08), -layout.y, 0)

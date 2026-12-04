@@ -11,6 +11,10 @@ export const campaign = {
     portrait: '/campaign/hero-portrait-900.webp', // phone crop, model fills the frame
     width: 2400,
     height: 1351,
+    // 'cutout': studio photo on white; it melts into the panel (current photo).
+    // 'scene': a full photo (street, shop, courtyard); it fills the panel with a
+    // dark veil and cream text. Switch to 'scene' when AVARI's own shoot arrives.
+    mode: 'cutout',
     alt: 'Modelo con abrigo camel de lana, cuello amplio y suéter negro de cuello alto, sobre fondo blanco.',
   },
   credit: {
@@ -18,6 +22,7 @@ export const campaign = {
     url: 'https://unsplash.com/photos/sWx6O6f8S3E',
     note: 'La prenda de la foto no forma parte del inventario.',
   },
+  eyebrow: 'Ropa de marca de segunda mano · Nicaragua',
   headline: 'Segunda mano, primera elección.',
   lede: 'Prendas de marca elegidas una por una, revisadas y con una sola unidad de cada pieza.',
   cta: 'Ver el último drop',
