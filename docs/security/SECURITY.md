@@ -38,17 +38,18 @@ Everything that crosses into the API is untrusted, including requests from our o
 | OWASP API 2023 | Control | Where | Evidence |
 |---|---|---|---|
 | **API1 BOLA** | Every owner query is scoped by `store_id = req.user.storeId`; lookups are `(store_id, id)` and a miss returns **404** (no "exists but not yours") | `repos/*.js`, `routes/admin.js` | security.test API1 × 3; redteam #1–4 |
-| **API2 Broken authentication** | bcrypt cost 12; JWT HS256 with a fixed algorithm list; the user is re-loaded on every request (a deleted user loses access at once); the same answer for an unknown email and a wrong password, with bcrypt run against a dummy hash | `middleware/auth.js`, `repos/users.js` | security.test API2; redteam #5–8, #21 |
-| | **Web session:** `avari_session` cookie, `HttpOnly; SameSite=Strict; Path=/api; Secure` (in production); the token is never sent in the body to the web | `routes/admin.js` (`cookieOptions`) | redteam #8; `/admin` E2E check: `document.cookie` cannot see it |
+| **API1 BOLA (money)** | Bales and expenses have their own ownership middleware (`ownsPurchase`, `ownsExpense`); the finance report loads only the user's store; a **composite foreign key** `(purchase_id, store_id)` makes PostgreSQL reject linking a garment or expense to another store's bale | `middleware/ownership.js`, `003_finance_and_offers.sql`, `services/finance.js` | security.test (4 finance tests incl. direct DB insert → 23503); redteam #5–6 |
+| **API2 Broken authentication** | bcrypt cost 12; JWT HS256 with a fixed algorithm list; the user is re-loaded on every request (a deleted user loses access at once); the same answer for an unknown email and a wrong password, with bcrypt run against a dummy hash | `middleware/auth.js`, `repos/users.js` | security.test API2; redteam #7–10, #23 |
+| | **Web session:** `avari_session` cookie, `HttpOnly; SameSite=Strict; Path=/api; Secure` (in production); the token is never sent in the body to the web | `routes/admin.js` (`cookieOptions`) | redteam #10; `/admin` E2E check: `document.cookie` cannot see it |
 | | **Mobile session:** token in the body only when `client: "mobile"`; stored in the Keychain/Keystore (expo-secure-store) | `mobile/src/lib/auth.js` | `docs/security/MOBILE.md` |
-| | Brute force: `loginByIp` 10/10 min plus `loginByEmail` 8/10 min | `middleware/security.js` | redteam #21 |
-| **API3 Property-level** | Inputs pass through whitelists (`parseItemFields`, `parseOrderFields`); status changes only through dedicated endpoints; public mappers never include phones, store ids or hashes | `routes/validate.js`, `repos/*` | security.test API3; redteam #9–10 |
-| **API4 Resource consumption** | JSON limit 100 kB, one photo of up to 15 MB, image types only (JPEG/PNG/HEIC/WebP); global 300 req/min per IP; reserve 10/10 min; order lookup 30/min; order codes have 10 random characters (~10^15 combinations) | `app.js`, `middleware/security.js` | redteam #19–20 |
-| **API5 Function-level** | `adminRouter.use(requireOwner, requireSameOrigin)`: no owner route exists outside it | `routes/admin.js` | redteam #11 |
-| **API6 Business flows** | Reserving is atomic: a conditional `UPDATE … WHERE status='available'` in a transaction **plus** a partial UNIQUE index (one pending order per item) enforced by PostgreSQL; holds expire after 24 h | `services/inventory.js`, `001_schema.sql` | api.test (concurrency); redteam #12 (8 simultaneous → 1 winner) |
+| | Brute force: `loginByIp` 10/10 min plus `loginByEmail` 8/10 min | `middleware/security.js` | redteam #23 |
+| **API3 Property-level** | Inputs pass through whitelists (`parseItemFields`, `parseOrderFields`, `parseItemFinance`, `parseOffer`); status changes only through dedicated endpoints; public mappers never include phones, store ids, hashes, **costs, bales or final prices** (`publicItem` vs `adminItem`) | `routes/validate.js`, `repos/*` | security.test API3; redteam #11–12 |
+| **API4 Resource consumption** | JSON limit 100 kB, one photo of up to 15 MB, image types only (JPEG/PNG/HEIC/WebP); global 300 req/min per IP; reserve 10/10 min; order lookup 30/min; order codes have 10 random characters (~10^15 combinations) | `app.js`, `middleware/security.js` | redteam #21–22 |
+| **API5 Function-level** | `adminRouter.use(requireOwner, requireSameOrigin)`: no owner route exists outside it | `routes/admin.js` | redteam #13 |
+| **API6 Business flows** | Reserving is atomic: a conditional `UPDATE … WHERE status='available'` in a transaction **plus** a partial UNIQUE index (one pending order per item) enforced by PostgreSQL; holds expire after 24 h | `services/inventory.js`, `001_schema.sql` | api.test (concurrency); redteam #14 (8 simultaneous → 1 winner) |
 | **API7 SSRF** | The API never fetches a URL supplied by a user. Instagram publishing sends Meta only the Cloudinary URL we generated | `services/instagram.js` | code review |
-| **API8 Injection** | 100 % parameterized queries (`$1, $2…`); the only dynamic SQL is constant strings chosen in code; ids/refs/codes are parsed with regexes before reaching the DB; objects are rejected where strings are expected | `repos/*`, `routes/validate.js` | security.test API8; redteam #13–14 |
-| **API8 Misconfiguration** | Security headers (CSP `default-src 'self'`, HSTS, nosniff, `X-Frame-Options: DENY`, Referrer-Policy, `Cache-Control: no-store` on /api); `x-powered-by` off; CORS allowlist (never `*`); `requireSameOrigin` against CSRF; errors mapped to generic messages (no SQL or stack traces) | `middleware/security.js`, `middleware/errors.js`, `app.js` | redteam #15–18 |
+| **API8 Injection** | 100 % parameterized queries (`$1, $2…`); the only dynamic SQL is constant strings chosen in code; ids/refs/codes are parsed with regexes before reaching the DB; objects are rejected where strings are expected | `repos/*`, `routes/validate.js` | security.test API8; redteam #15–16 |
+| **API8 Misconfiguration** | Security headers (CSP `default-src 'self'`, HSTS, nosniff, `X-Frame-Options: DENY`, Referrer-Policy, `Cache-Control: no-store` on /api); `x-powered-by` off; CORS allowlist (never `*`); `requireSameOrigin` against CSRF; errors mapped to generic messages (no SQL or stack traces) | `middleware/security.js`, `middleware/errors.js`, `app.js` | redteam #17–20 |
 | **API9 Inventory** | `docs/openapi.json` describes every route; a contract test fails if code and spec drift apart | `test/contract.test.js` | `npm test` |
 | **API10 Unsafe consumption** | Responses from Instagram are validated; failures are stored as a status, never shown raw to customers | `services/instagram.js` | code review |
 
@@ -62,7 +63,7 @@ Everything that crosses into the API is untrusted, including requests from our o
 
 ```bash
 cd api
-npm run redteam                                  # local throwaway API, 21 attacks
+npm run redteam                                  # local throwaway API, 23 attacks
 npm run redteam -- --target https://avari.onrender.com   # deployed API, attacks that need no account
 ```
 

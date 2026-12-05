@@ -56,6 +56,8 @@ if (!REMOTE) {
   await call('POST', '/api/orders', { body: { itemRef: reserved.ref, customerName: 'Ana', customerPhone: '8888 1234', paymentMethod: 'cash' } });
   seed.order = (await call('GET', '/api/admin/orders?status=pending', { token: owner.token })).body.orders[0];
   seed.race = await createItem('Chaqueta');
+  seed.bale = (await call('POST', '/api/admin/purchases', { token: owner.token, body: { name: 'Paca secreta', costCordobas: 8000 } })).body.purchase;
+  await call('PATCH', `/api/admin/items/${seed.item.id}/finance`, { token: owner.token, body: { purchaseId: seed.bale.id, costCordobas: 150 } });
 }
 
 // ---------------------------------------------------------------- helpers
@@ -150,6 +152,29 @@ const attacks = [
     },
   },
   {
+    owasp: 'API1 BOLA',
+    name: "Read another store's costs, bales and profit",
+    defense: 'ownsPurchase middleware + every finance query filtered by store_id',
+    needs: 'accounts',
+    async run() {
+      const bale = await call('GET', `/api/admin/purchases/${seed.bale.id}`, { token: intruder.token });
+      const report = await call('GET', '/api/admin/finance', { token: intruder.token });
+      const leaked = /Paca secreta|8000/.test(report.text);
+      return { blocked: bale.status === 404 && report.status === 200 && !leaked, evidence: `bale → ${bale.status}; report mentions our bale: ${leaked}` };
+    },
+  },
+  {
+    owasp: 'API1 BOLA',
+    name: "Attach own expenses to another store's bale (to corrupt its profit)",
+    defense: 'assertOwnPurchase + composite foreign key (purchase_id, store_id) in PostgreSQL',
+    needs: 'accounts',
+    async run() {
+      const r = await call('POST', '/api/admin/expenses', { token: intruder.token, body: { kind: 'otro', amountCordobas: 99999, purchaseId: seed.bale.id } });
+      const after = await call('GET', `/api/admin/purchases/${seed.bale.id}`, { token: owner.token });
+      return { blocked: r.status === 400 && after.body.expenses.length === 0, evidence: `POST → ${r.status}; our bale's expenses: ${after.body.expenses.length}` };
+    },
+  },
+  {
     owasp: 'API2 Broken auth',
     name: 'Token with alg "none" (unsigned)',
     defense: "jwt.verify(..., { algorithms: ['HS256'] })",
@@ -212,11 +237,11 @@ const attacks = [
   },
   {
     owasp: 'API3 Property-level auth',
-    name: 'Read customer phones or internal fields from the public catalog',
+    name: 'Read customer phones, costs or internal fields from the public catalog',
     defense: 'public mappers return only catalog fields',
     async run() {
       const r = await call('GET', '/api/items');
-      const leaked = /customerPhone|customer_phone|storeId|store_id|passwordHash|password_hash/.test(r.text);
+      const leaked = /customerPhone|customer_phone|storeId|store_id|passwordHash|password_hash|costCordobas|soldPrice|purchase/.test(r.text);
       return { blocked: r.status === 200 && !leaked, evidence: `GET /api/items → ${r.status}, sensitive keys present: ${leaked}` };
     },
   },

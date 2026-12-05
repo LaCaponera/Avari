@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-04. Paste this file into a new chat to give it the full picture.
 
+> **2026-12-05 update:** finance panel in the app (bales/pacas, costs by piece or bale, expenses, final price with haggling, profit and margin per period and per bale) and offers (red ribbon on the web, auto-expiry). Migration `003_finance_and_offers.sql`.
+>
 > **2026-12-04 update:** the API moved from MongoDB to **PostgreSQL** (3NF, migrations, OpenAPI contract), security was hardened (cookie sessions, ownership middleware, red team), the web gained an owner panel (`/admin`), and the app became MVVM + offline-first with an encrypted local store. Sections below are updated; the rubric is `docs/RUBRIC.md`, the reasons `docs/DECISIONS.md`, the live defense `docs/DEFENSE.md`.
 
 ## 1. What this is
@@ -81,7 +83,7 @@ available ──reserve (web)──▶ reserved ──Daniel confirms payment─
 ```
 - Every transition is a conditional UPDATE in a transaction, backed by a partial unique index. Reservations expire after 24 h.
 - When two customers reserve the same piece at once, one wins and the other gets HTTP 409: "Alguien acaba de apartar esta prenda".
-- A test fires 12 simultaneous reservations and checks that only one succeeds. **42 API tests pass (API, security, contract), 21/21 red-team attacks blocked, 24 mobile tests pass.**
+- A test fires 12 simultaneous reservations and checks that only one succeeds. **70 API tests pass (API, security, contract, finance), 23/23 red-team attacks blocked, 29 mobile tests pass.**
 
 ### Instagram
 - **Assisted sharing always works:** the app copies the caption and opens the 4:5 photo in the iOS share sheet.

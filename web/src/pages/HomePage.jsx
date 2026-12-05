@@ -221,6 +221,38 @@ function Drop({ data, loading, error, reload }) {
   )
 }
 
+// Garments on offer, right after the drop. Only shown when there are offers.
+function Offers({ items }) {
+  if (items.length === 0) return null
+  const shown = items.slice(0, 8)
+  const best = Math.max(...items.map((i) => i.offer.percentOff))
+  return (
+    <section className="section offers" aria-labelledby="offers-title">
+      <div className="wrap">
+        <header className="offers-head" data-reveal>
+          <div>
+            <p className="eyebrow">Rebajas</p>
+            <h2 id="offers-title" className="offers-title">En oferta</h2>
+          </div>
+          <p className="section-meta">
+            <strong className="tnum">{items.length}</strong> {items.length === 1 ? 'pieza' : 'piezas'} · hasta {best}% menos
+          </p>
+          {items.length > shown.length && (
+            <Link to="/catalogo?ofertas=1" className="offers-all">
+              Ver todas las ofertas
+            </Link>
+          )}
+        </header>
+        <ul className="pieces" data-reveal-stagger>
+          {shown.map((item, i) => (
+            <PieceCard key={item.ref} item={item} style={{ '--i': i }} />
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
 // The red "Explorá" chapter right under the drop: two ways into the catalog,
 // by category and by size.
 function Explore({ categories, counts, sizes, loading, total }) {
@@ -293,7 +325,12 @@ export default function HomePage({ categories = [], config }) {
     const lead = d.pieces.find((p) => p.status === 'available')
     return lead ? { ...d, pieces: [lead, ...d.pieces.filter((p) => p !== lead)] } : d
   }, [items])
-  useReveal([loading, dropData.pieces.length, categories.length, sold.length])
+  // Available pieces on offer, biggest discounts first.
+  const offers = useMemo(
+    () => items.filter((i) => i.offer && i.status === 'available').sort((a, b) => b.offer.percentOff - a.offer.percentOff),
+    [items],
+  )
+  useReveal([loading, dropData.pieces.length, categories.length, sold.length, offers.length])
   const sizes = useMemo(() => sizeCounts(items), [items])
   const counts = useMemo(() => items.reduce((acc, i) => ({ ...acc, [i.category]: (acc[i.category] || 0) + 1 }), {}), [items])
 
@@ -302,6 +339,7 @@ export default function HomePage({ categories = [], config }) {
       <Hero whatsappUrl={config?.whatsappUrl} />
       <TrustBar />
       <Drop data={dropData} loading={loading} error={error} reload={reload} />
+      <Offers items={offers} />
       <Explore categories={categories} counts={counts} sizes={sizes} loading={loading} total={items.length} />
       <HangerScene piece={dropData.pieces.find((p) => p.status === 'available')} cta={campaign.cta} whatsappUrl={config?.whatsappUrl} />
       <Proof brands={brands} sold={sold} />

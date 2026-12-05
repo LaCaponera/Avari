@@ -102,10 +102,10 @@ adminRouter.patch('/items/:id', priceChanges, async (req, res) => { … });
 |---|---|
 | Why 404 and not 403 for another store's item? | 403 would confirm the id exists. For you it doesn't exist. |
 | What if someone forgets the middleware on a new route? | It is mounted on the path prefix, so new routes under `/items/:id` inherit it, and repositories filter by `store_id` anyway. A test walks the OpenAPI spec and attacks every `{id}` route. |
-| How do you stop SQL injection? | Values are always bound parameters; SQL text is constant. Red team attack #13. |
+| How do you stop SQL injection? | Values are always bound parameters; SQL text is constant. Red team attack #15. |
 | Why not store the JWT in localStorage? | Any XSS could read it. HttpOnly cookies are invisible to JavaScript. |
-| How do you stop CSRF with cookies? | SameSite=Strict plus an Origin check on every state-changing request (red team #18). |
-| How do you prevent double selling? | Conditional UPDATE in a transaction plus a partial unique index (red team #12). |
+| How do you stop CSRF with cookies? | SameSite=Strict plus an Origin check on every state-changing request (red team #20). |
+| How do you prevent double selling? | Conditional UPDATE in a transaction plus a partial unique index (red team #14). |
 
 ---
 

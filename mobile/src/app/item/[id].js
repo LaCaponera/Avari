@@ -1,18 +1,33 @@
 // One garment. View only: useItemViewModel validates the id (deep links
 // included), loads with the offline cache, and runs every action.
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Image, Linking, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { usePrompt } from '../../components/PromptModal';
 import { QueuedTag, StateBanner } from '../../components/status';
-import { Button, StatusBadge } from '../../components/ui';
+import { Button, Chip, StatusBadge } from '../../components/ui';
 import { WEB_URL } from '../../lib/config';
+import { cordobas, dayLabel, discounted, localDayOf, offerEndDay, percent } from '../../lib/money';
 import { CHANNEL_LABELS, colors, SALE_CHANNELS } from '../../lib/theme';
 import { useItemViewModel } from '../../viewmodels/useItemViewModel';
+import { usePurchasesViewModel } from '../../viewmodels/usePurchasesViewModel';
+
+const DISCOUNTS = [10, 20, 30, 50];
+const DURATIONS = [
+  { days: null, label: 'Sin fecha' },
+  { days: 3, label: '3 días' },
+  { days: 7, label: '1 semana' },
+  { days: 14, label: '2 semanas' },
+];
 
 export default function ItemScreen() {
   const { id, created } = useLocalSearchParams();
   const router = useRouter();
   const vm = useItemViewModel(typeof id === 'string' ? id : '');
   const { width, height } = useWindowDimensions();
+  const prompt = usePrompt();
+  const { purchases } = usePurchasesViewModel();
+  const [offerDays, setOfferDays] = useState(7); // transient choice on this screen
   const item = vm.item;
 
   if (!vm.valid) {
@@ -51,24 +66,67 @@ export default function ItemScreen() {
 
   function chooseChannel() {
     Alert.alert(`¿Dónde se vendió ${item.ref}?`, 'La prenda dejará de aparecer como disponible en la web.', [
-      ...SALE_CHANNELS.map((c) => ({ text: c.label, onPress: () => act(() => vm.sell(c.key)) })),
+      ...SALE_CHANNELS.map((c) => ({
+        text: c.label,
+        onPress: async () => {
+          // Haggling: confirm what the customer actually paid.
+          const paid = await prompt.ask({ title: '¿Cuánto pagó?', message: `Precio publicado: ${item.priceLabel}`, initial: item.priceCordobas, confirm: 'Vendida' });
+          if (paid !== null) act(() => vm.sell(c.key, paid));
+        },
+      })),
       { text: 'Cancelar', style: 'cancel' },
     ]);
   }
 
-  function editPrice() {
-    if (Platform.OS !== 'ios' || item.status !== 'available') return;
-    Alert.prompt(
-      'Cambiar precio',
-      `Precio actual: ${item.priceLabel}`,
-      (value) => {
-        const price = Number(String(value).replace(/\D/g, ''));
-        if (price > 0) act(() => vm.updatePrice(price));
-      },
-      'plain-text',
-      String(item.priceCordobas),
-      'number-pad',
-    );
+  async function editPrice() {
+    if (item.status !== 'available') return;
+    const price = await prompt.ask({ title: 'Cambiar precio', message: offer ? `La oferta (${cordobas(offer.priceCordobas)}) se mantiene.` : null, initial: item.listPriceCordobas });
+    if (price !== null) act(() => vm.updatePrice(price));
+  }
+
+  // ---- money
+  const offer = item.offerSettings?.active ? item.offerSettings : null;
+  const unitCost = item.costCordobas;
+  const salePrice = item.status === 'sold' ? (item.soldPriceCordobas ?? item.listPriceCordobas) : item.priceCordobas;
+  const margin = unitCost !== null && unitCost !== undefined ? salePrice - unitCost : null;
+
+  async function editCost() {
+    const value = await prompt.ask({ title: 'Costo de esta prenda', message: 'Lo que te costó a vos. Si viene de una paca, podés dejarlo vacío y elegir la paca.', initial: unitCost ?? '', min: 0 });
+    if (value !== null) act(() => vm.setFinance({ costCordobas: value }));
+  }
+
+  function chooseBale() {
+    const options = (purchases || []).slice(0, 6).map((p) => ({
+      text: p.name,
+      onPress: () => act(() => vm.setFinance({ purchaseId: p.id, purchaseName: p.name }, `Paca de ${item.ref}`)),
+    }));
+    Alert.alert('¿De qué paca es?', 'El costo de la paca se reparte entre sus prendas.', [
+      ...options,
+      { text: 'Ninguna', onPress: () => act(() => vm.setFinance({ purchaseId: null }, `Paca de ${item.ref}`)) },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  }
+
+  async function editFinalPrice() {
+    const value = await prompt.ask({ title: 'Precio final', message: 'Lo que pagó el cliente.', initial: salePrice });
+    if (value !== null) act(() => vm.setFinance({ soldPriceCordobas: value }, `Precio final de ${item.ref}`));
+  }
+
+  function applyDiscount(pct) {
+    const price = discounted(item.listPriceCordobas, pct);
+    const endsOn = offerEndDay(offerDays);
+    Alert.alert(`Oferta −${pct}%`, `${cordobas(item.listPriceCordobas)} → ${cordobas(price)}${endsOn ? `, hasta el ${dayLabel(endsOn)}` : ', sin fecha de fin'}. La web la muestra con el lazo rojo.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Poner en oferta', onPress: () => act(() => vm.setOffer({ percentOff: pct, ...(endsOn ? { endsOn } : {}) })) },
+    ]);
+  }
+
+  async function customOffer() {
+    const price = await prompt.ask({ title: 'Precio de oferta', message: `Tiene que ser menor que ${cordobas(item.listPriceCordobas)}.`, initial: '' });
+    if (price === null) return;
+    if (price >= item.listPriceCordobas) return Alert.alert('Revisá el precio', `La oferta tiene que ser menor que ${cordobas(item.listPriceCordobas)}.`);
+    const endsOn = offerEndDay(offerDays);
+    act(() => vm.setOffer({ priceCordobas: price, ...(endsOn ? { endsOn } : {}) }));
   }
 
   function remove() {
@@ -120,14 +178,67 @@ export default function ItemScreen() {
           Talla {item.size}
           {item.color ? ` · ${item.color}` : ''} · {item.categoryLabel}
         </Text>
-        <Text style={styles.price} onPress={editPrice}>
-          {item.priceLabel}
-          {Platform.OS === 'ios' && item.status === 'available' ? '  ✎' : ''}
+        <Text style={styles.price} onPress={editPrice} accessibilityRole={item.status === 'available' ? 'button' : undefined} accessibilityHint="Cambiar precio">
+          {offer && <Text style={styles.was}>{cordobas(item.listPriceCordobas)}  </Text>}
+          <Text style={offer && styles.offerPrice}>{item.priceLabel}</Text>
+          {item.status === 'available' ? '  ✎' : ''}
         </Text>
+        {offer && (
+          <Text style={styles.offerLine}>
+            En oferta −{Math.round((1 - offer.priceCordobas / item.listPriceCordobas) * 100)}%{offer.endsAt ? ` hasta el ${dayLabel(localDayOf(offer.endsAt))}` : ''}
+          </Text>
+        )}
         {item.status === 'sold' && item.saleChannel && (
           <Text style={styles.meta}>Vendida por: {CHANNEL_LABELS[item.saleChannel]}</Text>
         )}
       </View>
+
+      {/* Money: cost, bale, final price. Owner-only, never on the website. */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Dinero</Text>
+        <MoneyRow label="Costo" value={unitCost !== null && unitCost !== undefined ? cordobas(unitCost) : item.purchase ? 'De la paca' : 'Sin costo'} onPress={editCost} warn={unitCost == null && !item.purchase} />
+        <MoneyRow label="Paca" value={item.purchase ? item.purchase.name : 'Ninguna'} onPress={chooseBale} />
+        {item.status === 'sold' && <MoneyRow label="Precio final" value={cordobas(salePrice)} onPress={editFinalPrice} />}
+        {margin !== null && (
+          <Text style={[styles.margin, { color: margin >= 0 ? colors.available : colors.danger }]}>
+            {item.status === 'sold' ? 'Te dejó' : 'Te deja'} {cordobas(margin)} ({percent(Math.round((margin / salePrice) * 1000) / 10)})
+          </Text>
+        )}
+        {item.purchase && (
+          <Button title="Ver la paca" variant="secondary" onPress={() => router.push(`/purchase/${item.purchase.id}`)} />
+        )}
+      </View>
+
+      {/* Offer */}
+      {item.status === 'available' && !item.queued && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Oferta</Text>
+          {offer ? (
+            <>
+              <Text style={styles.meta}>
+                Precio de oferta {cordobas(offer.priceCordobas)} (antes {cordobas(item.listPriceCordobas)}).
+              </Text>
+              <Button title="Quitar oferta" variant="secondary" loading={busy === 'offer'} onPress={() => act(vm.clearOffer)} />
+            </>
+          ) : (
+            <>
+              <Text style={styles.help}>Duración</Text>
+              <View style={styles.chips}>
+                {DURATIONS.map((d) => (
+                  <Chip key={d.label} label={d.label} selected={offerDays === d.days} onPress={() => setOfferDays(d.days)} />
+                ))}
+              </View>
+              <Text style={styles.help}>Descuento</Text>
+              <View style={styles.chips}>
+                {DISCOUNTS.map((p) => (
+                  <Chip key={p} label={`−${p}% · ${cordobas(discounted(item.listPriceCordobas, p))}`} onPress={() => applyDiscount(p)} />
+                ))}
+                <Chip label="Otro precio" onPress={customOffer} />
+              </View>
+            </>
+          )}
+        </View>
+      )}
 
       {/* Instagram */}
       {item.status !== 'sold' && (
@@ -218,13 +329,31 @@ export default function ItemScreen() {
       {item.status !== 'reserved' && (
         <Button title="Eliminar prenda" variant="danger" loading={busy === 'delete'} onPress={remove} disabled={!vm.online} style={{ marginTop: 8 }} />
       )}
+      {prompt.element}
     </ScrollView>
+  );
+}
+
+function MoneyRow({ label, value, onPress, warn }) {
+  return (
+    <Pressable style={styles.moneyRow} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Cambiar`}>
+      <Text style={styles.moneyLabel}>{label}</Text>
+      <Text style={[styles.moneyValue, warn && { color: colors.reserved }]}>{value}  ›</Text>
+    </Pressable>
   );
 }
 
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 48, gap: 14 },
+  was: { color: colors.muted, textDecorationLine: 'line-through', fontWeight: '400' },
+  offerPrice: { color: colors.danger },
+  offerLine: { color: colors.danger, fontWeight: '600' },
+  moneyRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  moneyLabel: { color: colors.ink, fontSize: 16 },
+  moneyValue: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  margin: { fontWeight: '700', fontSize: 15 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   error: { color: colors.danger, textAlign: 'center' },
   banner: { backgroundColor: '#e3f1e8', borderRadius: 14, padding: 14, gap: 4 },

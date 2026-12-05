@@ -129,16 +129,45 @@ export function RefTag({ refCode }) {
   )
 }
 
+// Red ribbon across the corner of a garment on offer.
+export function OfferRibbon({ offer }) {
+  if (!offer) return null
+  return (
+    <span className="piece-offer" aria-hidden="true">
+      <span>Oferta −{offer.percentOff}%</span>
+    </span>
+  )
+}
+
+// Price with the offer: the old price struck through, the new one in red.
+// Screen readers hear "Antes C$500, ahora C$400".
+export function Price({ item, className = 'piece-price' }) {
+  if (!item.offer) return <span className={className}>{item.priceLabel}</span>
+  return (
+    <span className="price-offer">
+      <s className="price-was">
+        <span className="visually-hidden">Antes </span>
+        {item.offer.originalPriceLabel}
+      </s>
+      <span className={`${className} is-offer`}>
+        <span className="visually-hidden">, ahora </span>
+        {item.priceLabel}
+      </span>
+    </span>
+  )
+}
+
 // copy: a repeat inside the moving drop. Hidden from screen readers and from
 // the keyboard; the first copy is the real list.
 export function PieceCard({ item, eager = false, featured = false, style, copy = false }) {
   const reserved = item.status === 'reserved'
   const sold = item.status === 'sold'
   return (
-    <li className={`piece${reserved ? ' piece-reserved' : ''}${sold ? ' piece-sold' : ''}${featured ? ' piece-featured' : ''}`} style={style} aria-hidden={copy || undefined} inert={copy || undefined}>
+    <li className={`piece${reserved ? ' piece-reserved' : ''}${sold ? ' piece-sold' : ''}${featured ? ' piece-featured' : ''}${item.offer ? ' piece-on-offer' : ''}`} style={style} aria-hidden={copy || undefined} inert={copy || undefined}>
       <div className="piece-tile">
         <PieceMedia item={item} eager={eager} size={featured ? 'large' : 'card'} />
         <RefTag refCode={item.ref} />
+        {!sold && <OfferRibbon offer={item.offer} />}
         <span className="piece-view" aria-hidden="true">
           Ver pieza
           <svg viewBox="0 0 16 16" width="14" height="14">
@@ -152,12 +181,13 @@ export function PieceCard({ item, eager = false, featured = false, style, copy =
       <div className="piece-body">
         <Link to={`/p/${item.ref}`} className="piece-link">
           <span className="piece-brand">{item.brand || item.garment}</span>
+          {item.offer && !sold && <span className="visually-hidden"> (en oferta, {item.offer.percentOff}% menos)</span>}
         </Link>
         <span className="piece-name">
           {item.brand ? item.garment : 'Sin marca'} · Talla {item.size}
         </span>
         <div className="piece-row">
-          <span className="piece-price">{item.priceLabel}</span>
+          <Price item={item} />
           {item.status === 'available' && (
             <a className="piece-ask" href={item.whatsappUrl} target="_blank" rel="noreferrer" aria-label={`Consultar ${item.title} por WhatsApp`}>
               Consultar

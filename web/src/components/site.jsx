@@ -14,12 +14,15 @@ export function SiteHeader({ config }) {
           <img src="/brand/avari-wordmark.png" alt="AVARI" width="700" height="206" />
         </Link>
         <nav className="site-nav" aria-label="Principal">
-          <Link to="/#drop" className="nav-link">
+          <Link to="/#drop" className="nav-link nav-drop">
             Último drop
           </Link>
-          <NavLink to="/catalogo" className="nav-link">
+          <NavLink to="/catalogo" end className="nav-link">
             Catálogo
           </NavLink>
+          <Link to="/catalogo?ofertas=1" className="nav-link nav-offers">
+            Ofertas
+          </Link>
           {config?.whatsappUrl && (
             <a className="nav-link whatsapp" href={config.whatsappUrl} target="_blank" rel="noreferrer" aria-label="Escribir a AVARI por WhatsApp">
               <WhatsAppIcon size={18} />
@@ -51,6 +54,9 @@ export function SiteFooter({ config }) {
             </li>
             <li>
               <Link to="/catalogo">Catálogo</Link>
+            </li>
+            <li>
+              <Link to="/catalogo?ofertas=1">Ofertas</Link>
             </li>
             <li>
               <Link to="/#preguntas">Preguntas frecuentes</Link>

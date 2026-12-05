@@ -4,17 +4,26 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { api } from '../lib/api';
 
 export const executors = {
-  confirmOrder: ({ orderId }) => api.confirmOrder(orderId),
+  confirmOrder: ({ orderId, finalPriceCordobas }) => api.confirmOrder(orderId, finalPriceCordobas),
   cancelOrder: ({ orderId }) => api.cancelOrder(orderId),
-  sell: ({ itemId, channel }) => api.sell(itemId, channel),
+  sell: ({ itemId, channel, finalPriceCordobas }) => api.sell(itemId, channel, finalPriceCordobas),
   markAvailable: ({ itemId }) => api.markAvailable(itemId),
   updatePrice: ({ itemId, priceCordobas }) => api.updateItem(itemId, { priceCordobas }),
+  // Money. PUT/DELETE/PATCH are idempotent; creations carry a clientRequestId,
+  // so replaying any of these after a lost answer never duplicates anything.
+  itemFinance: ({ itemId, fields }) => api.itemFinance(itemId, fields),
+  setOffer: ({ itemId, offer }) => api.setOffer(itemId, offer),
+  clearOffer: ({ itemId }) => api.clearOffer(itemId),
+  createPurchase: ({ fields }) => api.createPurchase(fields),
+  updatePurchase: ({ purchaseId, fields }) => api.updatePurchase(purchaseId, fields),
+  createExpense: ({ fields }) => api.createExpense(fields),
+  deleteExpense: ({ expenseId }) => api.deleteExpense(expenseId),
   createItem: async ({ fields, photoPath, mimeType, clientRequestId }) => {
     const data = new FormData();
     data.append('photo', { uri: photoPath, name: 'prenda.jpg', type: mimeType || 'image/jpeg' });
-    Object.entries(fields).forEach(([k, v]) => data.append(k, String(v)));
+    Object.entries(fields).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && data.append(k, String(v)));
     data.append('clientRequestId', clientRequestId);
-    data.append('publishInstagram', 'false'); // never auto-post hours later without Daniel watching
+    data.append('publishInstagram', 'false'); // never auto-post hours later without the owner watching
     const result = await api.createItem(data);
     deleteQueuedPhoto(photoPath);
     return result;

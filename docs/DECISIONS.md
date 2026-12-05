@@ -194,3 +194,64 @@ say it at the defense. Ordered from the big picture down.
 - **Reservation ≠ payment:** only the owner confirms after seeing the money; confirming marks the item sold.
 - **No exchanges or returns; 24 h hold; sizes posted are accurate:** reflected in the copy and the expiry job.
 - **No personal names in user-facing text:** a privacy choice for the owner's family.
+
+---
+
+## G. Finances and offers (added 2026-12-05)
+
+### G1. Both ways of buying: by the piece AND by bale
+- **Chosen:** a garment can have its **own cost**, belong to a **bale**
+  (`purchases`), or both (its own cost wins; the rest of the bale is shared
+  by the others). The owner buys by the piece today, but bales are common in
+  second-hand clothing, and the model costs one table.
+- **The share of a bale is derived, never stored:** cost × the garment's
+  price ÷ the total price of the bale's garments. Storing it would duplicate
+  data (a 3NF violation) and go stale every time a garment is added.
+- **Proportional to price**, not equal parts: a C$900 jacket "carries" more
+  of the bale than a C$150 T-shirt, which matches how the owner prices.
+- **Bales uploaded little by little:** if the bale says how many pieces it had,
+  the missing ones count at the average price, so the first 5 uploads don't
+  carry the cost of all 60 pieces.
+- **Say it:** *"We store facts, like what the bale cost and what each garment sold for, and calculate opinions, like each garment's share, so the numbers never contradict each other."*
+
+### G2. Final price is a fact of the sale (haggling)
+- `items.sold_price_cordobas` = what the customer actually paid. Confirming
+  an order or marking a sale asks for it, pre-filled with the agreed price.
+- It is not a copy of `orders.price_cordobas` (the price **agreed** when
+  reserving) or `items.price_cordobas` (the **listing** price): three
+  different facts that can differ.
+- A CHECK keeps it only on sold garments; undoing a sale clears it.
+
+### G3. Two kinds of expenses, two views of money
+- Expenses **of a bale** (transport, washing) become part of that bale's cost.
+  **General** expenses (packaging, ads) reduce the profit of the month they were paid.
+- The panel shows both views: **Ganancia** (revenue − cost of what was sold
+  − general expenses) answers "is the business profitable?"; **Caja**
+  (revenue − everything spent this period) answers "do I have more or less
+  cash than at the start of the month?". Buying a big bale makes Caja negative
+  without the business losing money, and the owner needs to see both.
+
+### G4. Tenant isolation in the database itself
+- `purchases` has `UNIQUE (id, store_id)`, and items/expenses reference it
+  with a **composite foreign key** `(purchase_id, store_id)`. PostgreSQL
+  rejects linking a garment or expense to another store's bale, even if
+  the application forgot to check. A test inserts such a row directly and expects `23503`.
+- **Say it:** *"Even if someone bypasses the API code, the database itself refuses to mix two stores' money."*
+
+### G5. Offers expire by themselves
+- The offer price and end are columns; whether an offer is **active** is
+  computed in SQL on every read (`offer_ends_at > now()`). No scheduled job,
+  so nothing can fail to run.
+- CHECK: an offer is always a real discount (`offer < price`); the API refuses
+  raising the price at or below an active offer.
+- A reservation keeps the offer price at that moment (order snapshot).
+- The web shows the old price struck through only if it was the real price.
+
+### G6. Charts without a chart library
+- The month bars and breakdowns are plain `View`s with widths/heights:
+  ~80 lines, no new dependency, no RFC, nothing to audit, works in Expo Go.
+
+### G7. The math is a pure function
+- `computeFinance(rows, period)` takes rows and returns numbers; the database
+  part only loads one store's rows. So the money rules are tested without a
+  database (`api/test/finance.test.js`), including time zones (a sale at 03:00 UTC on April 1 is still March 31 in Nicaragua).

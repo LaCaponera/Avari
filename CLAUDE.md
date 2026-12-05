@@ -23,8 +23,13 @@ site and owner panel), `mobile/` (Expo, owner app — its own constitution is
 
 - Every owner route runs `requireOwner` → `requireSameOrigin`, and every route
   addressed by id runs the ownership middleware
-  (`adminRouter.use('/items/:id', ownsItem)`, `adminRouter.use('/orders/:id', ownsOrder)`),
-  which loads the row `WHERE store_id = req.user.storeId AND id = $id`.
+  (`ownsItem`, `ownsOrder`, `ownsPurchase`, `ownsExpense`, mounted on the path
+  prefix), which loads the row `WHERE store_id = req.user.storeId AND id = $id`.
+  A new resource with an `{id}` route needs its own ownership middleware and a
+  victim row in the contract-driven BOLA test (the test fails otherwise).
+- A row that points to another tenant-owned row uses a **composite foreign
+  key** that includes `store_id` (e.g. `(purchase_id, store_id)`), so the
+  database itself refuses cross-store links.
 - A row of another store answers **404**, never 403.
 - Repositories ALSO take `storeId` as their first argument and filter by it
   (defense in depth). No repository function reads or writes owner data
@@ -40,6 +45,11 @@ site and owner panel), `mobile/` (Expo, owner app — its own constitution is
 - **No dynamic SQL strings.** Values always travel as parameters (`$1, $2…`).
   The only SQL built in code is a choice between constant strings written in
   the source. `db().exec()` is for migrations and tests only.
+- Store facts; derive the rest. Values that can be computed from other
+  columns (a garment's share of a bale, whether an offer is active) are
+  computed in queries or `services/finance.js`, never stored.
+- Owner money (costs, bales, final prices, expenses) never appears in public
+  answers: `publicItem` must not gain those fields (security test).
 - State changes that must not race (reserve, confirm, sell) run in a
   transaction with a conditional `UPDATE … WHERE status = …`; uniqueness rules
   live in the database (unique / partial unique indexes), not only in code.
@@ -75,7 +85,7 @@ site and owner panel), `mobile/` (Expo, owner app — its own constitution is
 
 ```
 cd api && npm test          # API, contract and security tests
-cd api && npm run redteam   # 21 attacks over HTTP, all must be BLOCKED
+cd api && npm run redteam   # 23 attacks over HTTP, all must be BLOCKED
 cd mobile && npm test       # offline core, deep links, architecture rules
 ```
 

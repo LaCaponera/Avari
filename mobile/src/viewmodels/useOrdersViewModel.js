@@ -25,12 +25,13 @@ export function useOrdersViewModel() {
 
   const queuedIds = new Set(pending.filter((a) => a.kind === 'confirmOrder' || a.kind === 'cancelOrder').map((a) => a.payload.orderId));
 
-  async function act(order, action) {
+  async function act(order, action, finalPrice) {
     setBusyId(order.id);
     try {
       const kind = action === 'confirm' ? 'confirmOrder' : 'cancelOrder';
       const label = `${action === 'confirm' ? 'Confirmar' : 'Liberar'} ${order.itemRef}`;
-      const { queued } = await perform(kind, { orderId: order.id }, label);
+      const payload = action === 'confirm' ? { orderId: order.id, finalPriceCordobas: finalPrice } : { orderId: order.id };
+      const { queued } = await perform(kind, payload, label);
       if (queued) {
         // Shown as done right away; the server gets it when the signal is back.
         resource.patch((list) => (list || []).map((o) => (o.id === order.id ? { ...o, status: action === 'confirm' ? 'confirmed' : 'cancelled', queued: true } : o)));
@@ -57,7 +58,8 @@ export function useOrdersViewModel() {
     filter,
     setFilter,
     busyId,
-    confirm: (o) => act(o, 'confirm'),
+    // finalPrice: what the customer actually paid (haggling); default = agreed price.
+    confirm: (o, finalPrice) => act(o, 'confirm', finalPrice),
     cancel: (o) => act(o, 'cancel'),
     refreshing,
     refresh,

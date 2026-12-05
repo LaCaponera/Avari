@@ -1120,3 +1120,64 @@ details[open] .faq-plus::after { rotate: 0deg; }
   .admin-actions { grid-column: 1 / -1; justify-content: stretch; }
   .admin-actions .btn, .admin-select, .admin-select select { flex: 1 1 100%; width: 100%; }
 }
+
+/* -------------------------------------------------------------- offers */
+/* Red sash across the top-right corner: the "lazo" of a garment on offer. */
+.piece-offer {
+  position: absolute;
+  top: 0; right: 0;
+  z-index: 3;
+  width: 120px; height: 120px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.piece-offer > span {
+  position: absolute;
+  top: 26px; right: -38px;
+  width: 170px;
+  rotate: 45deg;
+  padding: 7px 0 6px;
+  background: var(--red);
+  color: var(--red-ink);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 14px -8px rgb(30 28 26 / 0.55);
+  /* a fold line at each edge, like a real ribbon */
+  border-block: 1px solid rgb(246 238 230 / 0.35);
+}
+.item-photo .piece-offer { width: 150px; height: 150px; }
+.item-photo .piece-offer > span { top: 34px; right: -44px; width: 210px; font-size: 13px; padding: 9px 0 8px; }
+.piece-on-offer .piece-sample { top: auto; right: auto; left: 12px; bottom: 12px; }
+@media (max-width: 640px) {
+  .piece-offer { width: 96px; height: 96px; }
+  .piece-offer > span { top: 20px; right: -36px; width: 150px; font-size: 9.5px; letter-spacing: 0.08em; }
+}
+
+/* Price with offer: old price struck through, new price in red. */
+.price-offer { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.price-was { color: var(--ink-2); font-size: 13px; text-decoration-thickness: 1px; font-variant-numeric: tabular-nums; }
+.piece-price.is-offer,
+.item-price-now.is-offer { color: var(--red); }
+.item-price .price-offer { flex-direction: row; align-items: baseline; gap: 10px; }
+.item-price .price-was { font-size: 18px; }
+.offer-note { margin-top: 6px; color: var(--red); font-size: 15px; }
+.summary-price .price-was { margin-right: 6px; }
+
+/* Home chapter: a soft band so it reads apart from the drop above. */
+.offers { background: var(--paper-2); }
+.offers .piece-tile { background: var(--paper); }
+.offers-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: clamp(24px, 3vw, 40px); }
+.offers-title { font-family: var(--serif); font-weight: 400; font-size: clamp(2.2rem, 5vw, 4.2rem); letter-spacing: -0.02em; line-height: 1; color: var(--red); }
+.offers-all { font-weight: 500; text-underline-offset: 4px; }
+.offer-pill { border-color: var(--red); color: var(--red); }
+.offer-pill[aria-current='true'] { background: var(--red); border-color: var(--red); color: var(--red-ink); }
+.page-title-sub { color: var(--ink-2); }
+.nav-offers { color: var(--red); }
+.admin-offer { color: var(--red); font-weight: 500; }
+.site-nav .nav-link { white-space: nowrap; }
+/* Small phones: the drop is the first thing on the home page anyway. */
+@media (max-width: 460px) { .site-nav .nav-drop { display: none; } }

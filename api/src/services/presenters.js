@@ -18,6 +18,20 @@ export function notifyMessage(order) {
   return `Hola, Avari. Acabo de apartar la prenda ${order.itemRef} (${order.itemTitle}). Mi código de pedido es ${order.code}. Voy a pagar con ${method}.`;
 }
 
+// Offer as customers see it: the price to pay is priceCordobas; the offer
+// block explains the discount. An ended offer is simply not shown.
+function publicOffer(item) {
+  if (!item.offer?.active) return null;
+  return {
+    originalPriceCordobas: item.priceCordobas,
+    originalPriceLabel: formatCordobas(item.priceCordobas),
+    percentOff: Math.round((1 - item.offer.priceCordobas / item.priceCordobas) * 100),
+    endsAt: item.offer.endsAt || null,
+  };
+}
+
+export const currentPrice = (item) => (item.offer?.active ? item.offer.priceCordobas : item.priceCordobas);
+
 export function publicItem(item, origin) {
   return {
     ref: item.ref,
@@ -28,8 +42,9 @@ export function publicItem(item, origin) {
     color: item.color,
     category: item.category,
     categoryLabel: categoryLabel(item.category),
-    priceCordobas: item.priceCordobas,
-    priceLabel: formatCordobas(item.priceCordobas),
+    priceCordobas: currentPrice(item),
+    priceLabel: formatCordobas(currentPrice(item)),
+    offer: publicOffer(item),
     notes: item.notes,
     status: item.status,
     photo: photoUrls(item.photo, origin),
@@ -54,7 +69,21 @@ export function adminItem(item, origin) {
     },
     caption: instagramCaption(item),
     updatedAt: item.updatedAt,
+    // Owner-only: never part of publicItem.
+    listPriceCordobas: item.priceCordobas,
+    offerSettings: item.offer ? { priceCordobas: item.offer.priceCordobas, endsAt: item.offer.endsAt || null, active: item.offer.active } : null,
+    costCordobas: item.costCordobas ?? null,
+    purchase: item.purchase ? { id: String(item.purchase.id), name: item.purchase.name } : null,
+    soldPriceCordobas: item.soldPriceCordobas ?? null,
   };
+}
+
+export function adminPurchase(p) {
+  return { ...p, id: String(p.id) };
+}
+
+export function adminExpense(e) {
+  return { ...e, id: String(e.id), purchase: e.purchase ? { id: String(e.purchase.id), name: e.purchase.name } : null };
 }
 
 export function paymentInstructions(order) {

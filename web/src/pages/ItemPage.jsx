@@ -4,7 +4,9 @@ import { useApi } from '../useApi.js'
 import { useTitle } from '../useTitle.js'
 import { ErrorState, Loading, StatusBadge, WhatsAppIcon } from '../components/common.jsx'
 import { isSample } from '../lib/garments.js'
-import { PieceMedia, RefTag } from '../components/pieces.jsx'
+import { OfferRibbon, PieceMedia, Price, RefTag } from '../components/pieces.jsx'
+
+const endLabel = (iso) => new Date(iso).toLocaleDateString('es-NI', { day: 'numeric', month: 'long', timeZone: 'America/Managua' })
 
 export default function ItemPage() {
   const { ref } = useParams()
@@ -26,14 +28,21 @@ export default function ItemPage() {
         <div className="item-photo">
           <PieceMedia item={item} size="large" eager />
           <RefTag refCode={item.ref} />
+          {item.status !== 'sold' && <OfferRibbon offer={item.offer} />}
         </div>
 
         <div className="item-info">
           <StatusBadge status={item.status} />
           <h1>{item.title}</h1>
           <p className="item-price">
-            {item.priceLabel} <span className="item-size">· Talla {item.size}</span>
+            <Price item={item} className="item-price-now" /> <span className="item-size">· Talla {item.size}</span>
           </p>
+          {item.offer && item.status !== 'sold' && (
+            <p className="offer-note">
+              <strong>{item.offer.percentOff}% menos</strong>
+              {item.offer.endsAt ? ` · Oferta hasta el ${endLabel(item.offer.endsAt)}` : ' · Precio rebajado'}
+            </p>
+          )}
           <div className="actions">
             {item.status === 'available' && (
               <Link to={`/p/${item.ref}/apartar`} className="btn">

@@ -3,7 +3,18 @@
 // Only known screens with well-formed parameters get through; everything
 // else opens the inventory. Query strings are dropped: no screen reads them,
 // so nothing from outside can inject parameters.
-const ALLOWED = [/^\/?$/, /^\/orders\/?$/, /^\/new\/?$/, /^\/login\/?$/, /^\/item\/[1-9]\d{0,11}\/?$/];
+const ALLOWED = [
+  /^\/?$/,
+  /^\/orders\/?$/,
+  /^\/new\/?$/,
+  /^\/login\/?$/,
+  /^\/finance\/?$/,
+  /^\/finance\/missing\/?$/,
+  /^\/item\/[1-9]\d{0,11}\/?$/,
+  /^\/purchase\/[1-9]\d{0,11}\/?$/,
+  /^\/purchase\/new\/?$/,
+  /^\/expense\/new\/?$/,
+];
 
 export function redirectSystemPath({ path }) {
   try {

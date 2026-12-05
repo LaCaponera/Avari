@@ -25,7 +25,7 @@ export async function setup() {
 
 export async function resetData() {
   await db().exec(`
-    TRUNCATE orders, customers, instagram_posts, items, photos RESTART IDENTITY CASCADE;
+    TRUNCATE orders, customers, instagram_posts, items, photos, expenses, purchases RESTART IDENTITY CASCADE;
     ALTER SEQUENCE item_ref_seq RESTART WITH 1;
   `);
 }

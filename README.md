@@ -11,6 +11,9 @@ garment **once** and reuse that data everywhere:
   through the phone's share sheet. The owner also manages inventory, reviews
   reservations and records sales closed by DM or in person, **also without
   signal** (encrypted offline cache + outbox that syncs on reconnect).
+  The **Finanzas** tab shows sales, cost, profit and margin per period, how
+  much of each bale (paca) was recovered, expenses, and what sells best;
+  garments can be put **on offer** with an end date.
 - **Website (React, for customers):** browse by category, open a garment,
   *Consultar por WhatsApp* with a prepared message, or *Apartar*
   (reserve) with transfer or cash, and then *Avisar a Avari por WhatsApp*.
@@ -111,7 +114,7 @@ Public:
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/config` | Store name, categories, WhatsApp link |
-| GET | `/api/items?category=` | Catalog (available + reserved) |
+| GET | `/api/items?category=&offers=1` | Catalog (available + reserved); `offers=1` only garments on offer |
 | GET | `/api/items/sold` | Recently sold (social proof) |
 | GET | `/api/items/:ref` | Garment page (also works once sold) |
 | POST | `/api/orders` | Reserve (atomic) → order code + payment instructions |
@@ -132,8 +135,15 @@ Owner (cookie or Bearer token; every `:id` route checks the row belongs to your 
 | POST | `/api/admin/items/:id/available` | Undo a direct sale |
 | POST | `/api/admin/items/:id/instagram` | Publish or retry (idempotent) |
 | POST | `/api/admin/items/:id/instagram/manual` | Mark as shared manually |
+| PATCH | `/api/admin/items/:id/finance` | Cost, bale, final price (owner only) |
+| PUT/DELETE | `/api/admin/items/:id/offer` | Put on offer (price or %, optional last day) / remove |
+| GET/POST | `/api/admin/purchases` | Bales (pacas) with results / register one |
+| GET/PATCH/DELETE | `/api/admin/purchases/:id` | One bale with its garments and expenses |
+| GET/POST | `/api/admin/expenses` | Expenses (transport, washing…) |
+| DELETE | `/api/admin/expenses/:id` | Remove an expense |
+| GET | `/api/admin/finance?from=&to=` | Finance report for a period |
 | GET | `/api/admin/orders?status=` | Orders |
-| POST | `/api/admin/orders/:id/confirm` | Payment verified → sold |
+| POST | `/api/admin/orders/:id/confirm` | Payment verified → sold (`finalPriceCordobas` if haggled) |
 | POST | `/api/admin/orders/:id/cancel` | Release → available |
 
 ## Running locally (Windows)
@@ -178,7 +188,7 @@ Requirements: Node 22+ and the **Expo Go** app on the phone.
 
    ```powershell
    npm test --prefix api            # API, OWASP security and OpenAPI contract tests (real PostgreSQL via PGlite)
-   npm run redteam --prefix api     # 21 attacks over HTTP → docs/security/redteam/
+   npm run redteam --prefix api     # 23 attacks over HTTP → docs/security/redteam/
    npm test --prefix mobile         # offline core, encryption, sync, deep links, MVVM rules
    ```
 
@@ -227,7 +237,11 @@ about a minute. Open the site a few minutes before a demo.
 4. From a second browser tap *Apartar* on the same shirt → "Alguien acaba de apartar esta prenda".
 5. In the app: **Pedidos** shows a badge → *Confirmar pago* → the shirt
    becomes *Vendida* and leaves the catalog. (Or do it from `/admin` on the web.)
-6. **Offline drop:** airplane mode → confirm another order and mark a garment
+6. **Finanzas:** register a bale ("+ Paca"), upload a garment choosing that
+   bale, sell it with a haggled price → the bale shows how much was recovered,
+   and the month shows sales, profit and margin. Put another garment on offer
+   (−20%, 1 semana) → the website shows the red ribbon and the "En oferta" section.
+7. **Offline drop:** airplane mode → confirm another order and mark a garment
    sold → force-quit and reopen → airplane mode off → the changes sync.
    Full script: [docs/DEFENSE.md](docs/DEFENSE.md).
 

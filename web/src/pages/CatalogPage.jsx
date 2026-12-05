@@ -13,11 +13,23 @@ export default function CatalogPage({ categories = [] }) {
   const current = categories.find((c) => c.key === category)
   const [params] = useSearchParams()
   const talla = params.get('talla')
+  const onlyOffers = params.get('ofertas') === '1'
   const all = data?.items || []
+  const offerCount = all.filter((i) => i.offer).length
+  const pool = onlyOffers ? all.filter((i) => i.offer) : all
   // Sizes present in this category, for the size filter.
-  const sizes = [...new Set(all.map((i) => i.size))].sort(sortSizes)
-  const items = talla ? all.filter((i) => i.size.toLowerCase() === talla.toLowerCase()) : all
-  const withTalla = (path, size) => (size ? `${path}?talla=${encodeURIComponent(size)}` : path)
+  const sizes = [...new Set(pool.map((i) => i.size))].sort(sortSizes)
+  const items = talla ? pool.filter((i) => i.size.toLowerCase() === talla.toLowerCase()) : pool
+  // Builds a catalog link keeping the other filters.
+  const link = (path, { size = talla, offers = onlyOffers } = {}) => {
+    const q = new URLSearchParams()
+    if (size) q.set('talla', size)
+    if (offers) q.set('ofertas', '1')
+    const qs = q.toString()
+    return qs ? `${path}?${qs}` : path
+  }
+  const base = category ? `/catalogo/${category}` : '/catalogo'
+  const withTalla = (path, size) => link(path, { size })
   useTitle(
     current ? `${current.label}: catálogo` : 'Catálogo',
     `Ropa de marca de segunda mano${current ? `, categoría ${current.label.toLowerCase()}` : ''}. Precios en córdobas, una sola unidad de cada prenda.`,
@@ -26,7 +38,10 @@ export default function CatalogPage({ categories = [] }) {
   return (
     <div className="page wrap">
       <div className="catalog-head">
-        <h1 className="page-title">{current ? current.label : 'Catálogo'}</h1>
+        <h1 className="page-title">
+          {onlyOffers ? 'Ofertas' : current ? current.label : 'Catálogo'}
+          {onlyOffers && current && <span className="page-title-sub"> · {current.label}</span>}
+        </h1>
         {data && (
           <p className="section-meta">
             <strong className="tnum">{items.length}</strong> {items.length === 1 ? 'pieza' : 'piezas'}
@@ -35,26 +50,34 @@ export default function CatalogPage({ categories = [] }) {
       </div>
 
       <nav className="categories" aria-label="Categorías">
-        <NavLink to={withTalla('/catalogo', talla)} end className="chip">
+        <NavLink to={link('/catalogo')} end className="chip">
           Todo
         </NavLink>
         {categories.map((c) => (
-          <NavLink key={c.key} to={withTalla(`/catalogo/${c.key}`, talla)} className="chip">
+          <NavLink key={c.key} to={link(`/catalogo/${c.key}`)} className="chip">
             {c.label}
           </NavLink>
         ))}
       </nav>
 
+      {(offerCount > 0 || onlyOffers) && (
+        <nav className="size-filter" aria-label="Ofertas">
+          <Link to={link(base, { offers: !onlyOffers })} className="size-pill offer-pill" aria-current={onlyOffers ? 'true' : undefined}>
+            {onlyOffers ? 'Ver todo' : `Solo ofertas (${offerCount})`}
+          </Link>
+        </nav>
+      )}
+
       {sizes.length > 1 && (
         <nav className="size-filter" aria-label="Talla">
           <span className="size-filter-label">Talla</span>
-          <Link to={category ? `/catalogo/${category}` : '/catalogo'} className="size-pill" aria-current={!talla ? 'true' : undefined}>
+          <Link to={link(base, { size: null })} className="size-pill" aria-current={!talla ? 'true' : undefined}>
             Todas
           </Link>
           {sizes.map((s) => (
             <Link
               key={s}
-              to={withTalla(category ? `/catalogo/${category}` : '/catalogo', s)}
+              to={withTalla(base, s)}
               className="size-pill"
               aria-current={talla?.toLowerCase() === s.toLowerCase() ? 'true' : undefined}
             >
@@ -68,9 +91,11 @@ export default function CatalogPage({ categories = [] }) {
       {data && items.length === 0 && (
         <div className="state">
           <p>
-            {talla
-              ? `Por ahora no hay piezas en talla ${talla} aquí. Probá otra talla o volvé pronto.`
-              : 'Por ahora no hay piezas en esta categoría. Volvé pronto.'}
+            {onlyOffers
+              ? 'Por ahora no hay ofertas aquí. Mirá el catálogo completo o volvé pronto.'
+              : talla
+                ? `Por ahora no hay piezas en talla ${talla} aquí. Probá otra talla o volvé pronto.`
+                : 'Por ahora no hay piezas en esta categoría. Volvé pronto.'}
           </p>
         </div>
       )}

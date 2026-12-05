@@ -33,6 +33,10 @@ after(() => db().close());
 function check(schema, value, at = '$') {
   const errors = [];
   if (schema.allOf) schema.allOf.forEach((s) => errors.push(...check(s, value, at)));
+  if (schema.anyOf) {
+    const results = schema.anyOf.map((s) => check(s, value, at));
+    if (!results.some((r) => r.length === 0)) return [`${at}: matches none of anyOf (${results.map((r) => r[0]).join(' / ')})`];
+  }
   const types = schema.type ? [].concat(schema.type) : null;
   if (types) {
     const actual = value === null ? 'null' : Array.isArray(value) ? 'array' : Number.isInteger(value) ? 'integer' : typeof value;
@@ -54,7 +58,9 @@ function check(schema, value, at = '$') {
   return errors;
 }
 
+const exercised = new Set();
 function expectContract(method, specPath, res) {
+  exercised.add(`${method} ${specPath}`);
   const op = spec.paths[specPath]?.[method];
   assert.ok(op, `${method.toUpperCase()} ${specPath} is not in the contract`);
   const documented = op.responses[String(res.status)];
@@ -149,5 +155,35 @@ describe('contract', () => {
     expectContract('delete', '/api/admin/items/{id}', await h.admin('delete', `/api/admin/items/${id}`));
     expectContract('get', '/api/admin/items/{id}', await h.admin('get', '/api/admin/items/999'));
     expectContract('post', '/api/auth/logout', await request(app).post('/api/auth/logout'));
+  });
+
+  test('finance and offer responses match their schemas', async () => {
+    const bale = await h.admin('post', '/api/admin/purchases').send({ name: 'Paca enero', costCordobas: 3000, purchasedOn: '2026-01-10' });
+    expectContract('post', '/api/admin/purchases', bale);
+    const baleId = bale.body.purchase.id;
+    expectContract('post', '/api/admin/purchases', await h.admin('post', '/api/admin/purchases').send({ name: '' }));
+    const item = (await h.createItem({ priceCordobas: '500' }, { purchaseId: baleId })).body.item;
+    expectContract('patch', '/api/admin/items/{id}/finance', await h.admin('patch', `/api/admin/items/${item.id}/finance`).send({ costCordobas: 120 }));
+    expectContract('put', '/api/admin/items/{id}/offer', await h.admin('put', `/api/admin/items/${item.id}/offer`).send({ percentOff: 20 }));
+    expectContract('put', '/api/admin/items/{id}/offer', await h.admin('put', `/api/admin/items/${item.id}/offer`).send({ priceCordobas: 9000 }));
+    expectContract('get', '/api/items', await request(app).get('/api/items?offers=1'));
+    expectContract('delete', '/api/admin/items/{id}/offer', await h.admin('delete', `/api/admin/items/${item.id}/offer`));
+    const exp = await h.admin('post', '/api/admin/expenses').send({ kind: 'transporte', amountCordobas: 200, purchaseId: baleId });
+    expectContract('post', '/api/admin/expenses', exp);
+    expectContract('get', '/api/admin/expenses', await h.admin('get', '/api/admin/expenses'));
+    await h.admin('post', `/api/admin/items/${item.id}/sell`).send({ channel: 'in_person', finalPriceCordobas: 450 });
+    expectContract('get', '/api/admin/purchases', await h.admin('get', '/api/admin/purchases'));
+    expectContract('get', '/api/admin/purchases/{id}', await h.admin('get', `/api/admin/purchases/${baleId}`));
+    expectContract('patch', '/api/admin/purchases/{id}', await h.admin('patch', `/api/admin/purchases/${baleId}`).send({ supplier: 'Mercado' }));
+    expectContract('delete', '/api/admin/purchases/{id}', await h.admin('delete', `/api/admin/purchases/${baleId}`));
+    expectContract('get', '/api/admin/finance', await h.admin('get', '/api/admin/finance?from=2026-01-01&to=2026-12-31'));
+    expectContract('get', '/api/admin/finance', await h.admin('get', '/api/admin/finance?from=2026-02-30'));
+    expectContract('delete', '/api/admin/expenses/{id}', await h.admin('delete', `/api/admin/expenses/${exp.body.expense.id}`));
+  });
+
+  // Runs last: a route added to the contract without a response check fails here.
+  test('every operation in the contract is exercised by these tests', () => {
+    const all = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m} ${p}`));
+    assert.deepEqual(all.filter((op) => !exercised.has(op)), []);
   });
 });

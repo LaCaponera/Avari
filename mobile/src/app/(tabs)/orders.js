@@ -1,6 +1,7 @@
 // Reservations from the website. View only: useOrdersViewModel does the work.
 // A reservation is NOT a payment: confirm only after checking the money.
 import { Alert, FlatList, Image, Linking, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { usePrompt } from '../../components/PromptModal';
 import { ago, QueuedTag, StateBanner } from '../../components/status';
 import { Button, Chip, Empty } from '../../components/ui';
 import { colors } from '../../lib/theme';
@@ -10,6 +11,7 @@ const METHOD = { transfer: 'Transferencia / depósito', cash: 'Efectivo al retir
 
 export default function OrdersScreen() {
   const vm = useOrdersViewModel();
+  const prompt = usePrompt();
   const { width } = useWindowDimensions();
   const columns = width >= 700 ? 2 : 1;
 
@@ -27,7 +29,13 @@ export default function OrdersScreen() {
         style: confirm ? 'default' : 'destructive',
         onPress: async () => {
           try {
-            const { queued } = await (confirm ? vm.confirm(order) : vm.cancel(order));
+            let paid;
+            if (confirm) {
+              // Haggling: what the customer actually paid (default: the agreed price).
+              paid = await prompt.ask({ title: '¿Cuánto recibiste?', message: `Precio apartado: ${order.priceLabel}`, initial: order.priceCordobas, confirm: 'Confirmar' });
+              if (paid === null) return;
+            }
+            const { queued } = await (confirm ? vm.confirm(order, paid) : vm.cancel(order));
             if (queued) Alert.alert('Guardado sin conexión', 'Se enviará solo cuando vuelva la señal.');
           } catch (e) {
             Alert.alert('No se pudo completar', e.message);
@@ -89,6 +97,7 @@ export default function OrdersScreen() {
           </View>
         )}
       />
+      {prompt.element}
     </View>
   );
 }

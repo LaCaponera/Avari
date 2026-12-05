@@ -55,10 +55,52 @@ export function useItemViewModel(id) {
     shared,
     online,
     igConfigured: Boolean(summary?.instagramConfigured),
-    sell: (channel) => run('sell', 'sell', { itemId: item.id, channel }, `Vender ${item.ref}`, (i) => ({ ...i, status: 'sold', saleChannel: channel, queued: true })),
-    markAvailable: () => run('available', 'markAvailable', { itemId: item.id }, `Reactivar ${item.ref}`, (i) => ({ ...i, status: 'available', saleChannel: null, queued: true })),
+    // finalPrice: what the customer actually paid (haggling).
+    sell: (channel, finalPrice) =>
+      run('sell', 'sell', { itemId: item.id, channel, finalPriceCordobas: finalPrice }, `Vender ${item.ref}`, (i) => ({
+        ...i,
+        status: 'sold',
+        saleChannel: channel,
+        soldPriceCordobas: finalPrice,
+        queued: true,
+      })),
+    markAvailable: () =>
+      run('available', 'markAvailable', { itemId: item.id }, `Reactivar ${item.ref}`, (i) => ({ ...i, status: 'available', saleChannel: null, soldPriceCordobas: null, queued: true })),
+    // Offer: { percentOff } or { priceCordobas }, plus optional endsOn ('YYYY-MM-DD').
+    setOffer: (offer) => {
+      const price = offer.priceCordobas ?? Math.round(item.listPriceCordobas * (1 - offer.percentOff / 100));
+      return run('offer', 'setOffer', { itemId: item.id, offer }, `Oferta ${item.ref}`, (i) => ({
+        ...i,
+        offerSettings: { priceCordobas: price, endsAt: offer.endsOn ? `${offer.endsOn}T23:59:59-06:00` : null, active: true },
+        priceCordobas: price,
+        priceLabel: `C$${price.toLocaleString('en-US')}`,
+        queued: true,
+      }));
+    },
+    clearOffer: () =>
+      run('offer', 'clearOffer', { itemId: item.id }, `Quitar oferta ${item.ref}`, (i) => ({
+        ...i,
+        offerSettings: null,
+        priceCordobas: i.listPriceCordobas,
+        priceLabel: `C$${i.listPriceCordobas.toLocaleString('en-US')}`,
+        queued: true,
+      })),
+    // Cost / bale / final price. null clears a value.
+    setFinance: (fields, label = `Costo de ${item.ref}`) =>
+      run('finance', 'itemFinance', { itemId: item.id, fields }, label, (i) => ({
+        ...i,
+        ...(fields.costCordobas !== undefined ? { costCordobas: fields.costCordobas } : {}),
+        ...(fields.soldPriceCordobas !== undefined ? { soldPriceCordobas: fields.soldPriceCordobas } : {}),
+        ...(fields.purchaseId !== undefined ? { purchase: fields.purchaseId ? { id: fields.purchaseId, name: fields.purchaseName || 'Paca' } : null } : {}),
+        queued: true,
+      })),
     updatePrice: (priceCordobas) =>
-      run('price', 'updatePrice', { itemId: item.id, priceCordobas }, `Precio de ${item.ref}`, (i) => ({ ...i, priceCordobas, priceLabel: `C$${priceCordobas.toLocaleString('en-US')}`, queued: true })),
+      run('price', 'updatePrice', { itemId: item.id, priceCordobas }, `Precio de ${item.ref}`, (i) => ({
+        ...i,
+        listPriceCordobas: priceCordobas,
+        ...(i.offerSettings?.active ? {} : { priceCordobas, priceLabel: `C$${priceCordobas.toLocaleString('en-US')}` }),
+        queued: true,
+      })),
     remove: () => online_('delete', () => api.deleteItem(item.id).then(() => true)),
     publishInstagram: () => online_('publish', () => api.publishInstagram(item.id)),
     markSharedManually: () => online_('manual', () => api.markSharedManually(item.id)),

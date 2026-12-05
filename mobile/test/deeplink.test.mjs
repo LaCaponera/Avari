@@ -10,6 +10,9 @@ test('known screens pass, with their parameters checked', () => {
     ['avari://orders', '/orders'],
     ['/new', '/new'],
     ['avari://', '/'],
+    ['avari://finance', '/finance'],
+    ['avari://purchase/7', '/purchase/7'],
+    ['avari://expense/new?amount=99999', '/expense/new'],
   ])
     assert.equal(redirectSystemPath({ path: input, initial: true }), out, input);
 });
@@ -21,6 +24,8 @@ test('anything else opens the inventory', () => {
     'avari://item/12%2F..%2F..%2Fadmin',
     '/item/1;DROP',
     'avari://admin/delete-all',
+    'avari://purchase/7/delete',
+    'avari://purchase/abc',
     'https://evil.example/item/12',
     'avari://item/99999999999999999',
     'javascript:alert(1)',

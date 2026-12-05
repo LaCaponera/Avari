@@ -14,6 +14,9 @@ let tokenA;
 let tokenB;
 let itemA;
 let orderIdA;
+let baleA;
+let expenseA;
+let storeB;
 let h;
 
 before(async () => {
@@ -23,9 +26,13 @@ before(async () => {
   const second = (await h.createItem({ garment: 'Polo' })).body.item;
   await h.reserve(second.ref);
   orderIdA = (await h.admin('get', '/api/admin/orders')).body.orders[0].id;
+  baleA = (await h.admin('post', '/api/admin/purchases').send({ name: 'Paca de A', costCordobas: 5000 })).body.purchase;
+  expenseA = (await h.admin('post', '/api/admin/expenses').send({ kind: 'transporte', amountCordobas: 300, purchaseId: baleA.id })).body.expense;
+  await h.admin('patch', `/api/admin/items/${itemA.id}/finance`).send({ purchaseId: baleA.id, costCordobas: 123 });
 
   // A second store with its own owner: the attacker in the BOLA tests.
   const { rows } = await db().query("INSERT INTO stores (slug, name) VALUES ('otra', 'Otra tienda') RETURNING id");
+  storeB = rows[0].id;
   await Users.create({ storeId: rows[0].id, email: 'intruder@otra.test', password: 'intruder-pass' });
   tokenB = (await request(app).post('/api/auth/login').send({ email: 'intruder@otra.test', password: 'intruder-pass', client: 'mobile' }))
     .body.token;
@@ -52,15 +59,49 @@ describe('API1 Broken Object Level Authorization (BOLA / IDOR)', () => {
     assert.equal((await as('get', '/api/admin/orders')).body.orders.length, 0);
   });
 
+  test("another store's owner cannot see our money: costs, bales, expenses or the finance report", async () => {
+    const as = (method, url) => h.admin(method, url, tokenB);
+    assert.equal((await as('get', '/api/admin/purchases')).body.purchases.length, 0);
+    assert.equal((await as('get', '/api/admin/expenses')).body.expenses.length, 0);
+    const report = (await as('get', '/api/admin/finance?from=2026-01-01&to=2026-12-31')).body;
+    assert.equal(report.bales.length, 0);
+    assert.equal(report.inventory.unsoldCount, 0);
+    assert.equal(report.totals.invested.totalCordobas, 0);
+  });
+
+  test("another store cannot attach its garments or expenses to our bale", async () => {
+    const hB = helpers(app, tokenB);
+    const itemB = (await hB.createItem()).body.item;
+    const link = await hB.admin('patch', `/api/admin/items/${itemB.id}/finance`).send({ purchaseId: baleA.id });
+    assert.equal(link.status, 400);
+    const create = await hB.createItem({}, { purchaseId: baleA.id });
+    assert.equal(create.status, 400);
+    const exp = await hB.admin('post', '/api/admin/expenses').send({ kind: 'otro', amountCordobas: 1, purchaseId: baleA.id });
+    assert.equal(exp.status, 400);
+  });
+
+  test('the DATABASE refuses cross-store links even if the code forgot to check (composite foreign key)', async () => {
+    await assert.rejects(
+      db().query('INSERT INTO expenses (store_id, purchase_id, kind, amount_cordobas) VALUES ($1, $2, $3, 1)', [storeB, Number(baleA.id), 'otro']),
+      { code: '23503' },
+    );
+  });
+
+  test('owner money never appears in public answers', async () => {
+    const all = JSON.stringify((await request(app).get('/api/items')).body) + JSON.stringify((await request(app).get(`/api/items/${itemA.ref}`)).body);
+    assert.doesNotMatch(all, /costCordobas|purchase|soldPrice|offerSettings|Paca de A/);
+  });
+
   test('EVERY owner route with an {id} in docs/openapi.json refuses another store (404)', async () => {
     // Driven by the contract, so a new route that forgets the ownership
     // middleware fails here without anyone writing a new test.
     const spec = JSON.parse(readFileSync(new URL('../../docs/openapi.json', import.meta.url), 'utf8'));
-    const victim = { items: itemA.id, orders: orderIdA };
+    const victim = { items: itemA.id, orders: orderIdA, purchases: baleA.id, expenses: expenseA.id };
     let checked = 0;
     for (const [path, ops] of Object.entries(spec.paths)) {
       if (!path.startsWith('/api/admin/') || !path.includes('{id}')) continue;
       const resource = path.split('/')[3];
+      assert.ok(victim[resource], `no victim row for /${resource}: add one so this route is really attacked`);
       const url = path.replace('{id}', victim[resource]);
       for (const method of Object.keys(ops)) {
         const res = await h.admin(method, url, tokenB).send({ channel: 'other', priceCordobas: 1 });
@@ -68,7 +109,7 @@ describe('API1 Broken Object Level Authorization (BOLA / IDOR)', () => {
         checked += 1;
       }
     }
-    assert.ok(checked >= 9, `only ${checked} routes checked`);
+    assert.ok(checked >= 15, `only ${checked} routes checked`);
     const mine = await h.admin('get', `/api/admin/items/${itemA.id}`);
     assert.equal(mine.body.item.status, 'available', 'nothing changed');
   });

@@ -99,6 +99,32 @@ export default function NewItemScreen() {
           maxLength={6}
         />
 
+        <Text style={styles.label}>Costo (solo lo ves vos)</Text>
+        <View style={styles.chips}>
+          <Chip label="Por pieza" selected={vm.costMode === 'piece'} onPress={() => vm.setCostMode('piece')} />
+          <Chip label="De una paca" selected={vm.costMode === 'bale'} onPress={() => vm.setCostMode('bale')} />
+          <Chip label="Después" selected={vm.costMode === 'later'} onPress={() => vm.setCostMode('later')} />
+        </View>
+        {vm.costMode === 'piece' && (
+          <>
+            <TextInput style={styles.input} placeholder="Lo que te costó, ej.: 120" keyboardType="number-pad" value={vm.cost} onChangeText={vm.setCost} maxLength={6} />
+            {vm.margin !== null && (
+              <Text style={[styles.footnote, { color: vm.margin >= 0 ? colors.available : colors.danger, fontWeight: '600' }]}>
+                Te deja C${vm.margin.toLocaleString('en-US')} ({Math.round((vm.margin / vm.price) * 100)}%)
+              </Text>
+            )}
+          </>
+        )}
+        {vm.costMode === 'bale' && (
+          <View style={[styles.chips, err('purchaseId')]}>
+            {vm.purchases.slice(0, 8).map((p) => (
+              <Chip key={p.id} label={p.name} selected={vm.purchaseId === p.id} onPress={() => vm.setPurchaseId(p.id)} />
+            ))}
+            <Chip label="+ Nueva paca" onPress={() => router.push('/purchase/new')} />
+          </View>
+        )}
+        {vm.costMode === 'bale' && <Text style={styles.footnote}>La paca queda elegida para las próximas prendas.</Text>}
+
         <Text style={styles.label}>Detalles (opcional)</Text>
         <TextInput style={[styles.input, { minHeight: 70 }]} placeholder="Ej.: como nueva, tela suave" value={form.notes} onChangeText={set('notes')} multiline maxLength={500} />
 

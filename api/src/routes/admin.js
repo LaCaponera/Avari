@@ -6,16 +6,32 @@ import multer from 'multer';
 import { config, instagramConfigured } from '../config.js';
 import { HttpError } from '../middleware/errors.js';
 import { cookieOptions, issueToken, requireOwner, requireSameOrigin, SESSION_COOKIE, verifyCredentials } from '../middleware/auth.js';
-import { ownsItem, ownsOrder } from '../middleware/ownership.js';
+import { ownsExpense, ownsItem, ownsOrder, ownsPurchase } from '../middleware/ownership.js';
 import { limits } from '../middleware/security.js';
+import * as Expenses from '../repos/expenses.js';
 import * as Items from '../repos/items.js';
 import * as Orders from '../repos/orders.js';
+import * as Purchases from '../repos/purchases.js';
 import { listCategories } from '../repos/reference.js';
+import { defaultPeriod, loadFinance } from '../services/finance.js';
 import { cancelOrder, confirmOrder, markAvailableAgain, releaseExpired, sellDirectly } from '../services/inventory.js';
 import { markSharedManually, publishToInstagram } from '../services/instagram.js';
 import { activeDriver, savePhoto } from '../services/photos.js';
-import { adminItem, adminOrder, originOf } from '../services/presenters.js';
-import { ITEM_STATUS, ORDER_STATUS, parseItemFields, parseSaleChannel } from './validate.js';
+import { adminExpense, adminItem, adminOrder, adminPurchase, originOf } from '../services/presenters.js';
+import {
+  ITEM_STATUS,
+  ORDER_STATUS,
+  parseClientRequestId,
+  parseDay,
+  parseExpenseFields,
+  parseFinalPrice,
+  parseItemFields,
+  parseItemFinance,
+  parseOffer,
+  parsePeriod,
+  parsePurchaseFields,
+  parseSaleChannel,
+} from './validate.js';
 
 export const authRouter = Router();
 export const adminRouter = Router();
@@ -50,6 +66,15 @@ authRouter.get('/me', requireOwner, (req, res) => {
 adminRouter.use(requireOwner, requireSameOrigin);
 adminRouter.use('/items/:id', ownsItem);
 adminRouter.use('/orders/:id', ownsOrder);
+adminRouter.use('/purchases/:id', ownsPurchase);
+adminRouter.use('/expenses/:id', ownsExpense);
+
+// A garment may only point to a bale of the same store. The composite foreign
+// key enforces it in the database; this gives a clear message first.
+async function assertOwnPurchase(storeId, purchaseId) {
+  if (purchaseId === null || purchaseId === undefined) return;
+  if (!(await Purchases.findById(storeId, purchaseId))) throw new HttpError(400, 'Esa paca no existe.', { fields: ['purchaseId'] });
+}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -100,12 +125,14 @@ adminRouter.post('/items', upload.single('photo'), async (req, res) => {
   }
 
   const fields = parseItemFields(body);
+  const costing = parseItemFinance({ costCordobas: body.costCordobas || undefined, purchaseId: body.purchaseId || undefined });
+  await assertOwnPurchase(storeId, costing.purchaseId);
   if (!req.file) throw new HttpError(400, 'Falta la foto de la prenda.', { fields: ['photo'] });
 
   const photo = await savePhoto(req.file.buffer, req.file.mimetype);
   let item;
   try {
-    item = await Items.create(storeId, fields, photo, clientRequestId, config.store.refPrefix);
+    item = await Items.create(storeId, fields, photo, clientRequestId, config.store.refPrefix, costing);
   } catch (error) {
     // Two identical retries raced each other: return the winner.
     if (error.code === '23505' && clientRequestId) {
@@ -122,7 +149,39 @@ adminRouter.post('/items', upload.single('photo'), async (req, res) => {
 });
 
 adminRouter.patch('/items/:id', async (req, res) => {
-  const item = await Items.update(req.user.storeId, req.item.id, parseItemFields(req.body || {}, { partial: true }));
+  const fields = parseItemFields(req.body || {}, { partial: true });
+  const offer = req.item.offer;
+  if (fields.priceCordobas !== undefined && offer && fields.priceCordobas <= offer.priceCordobas) {
+    throw new HttpError(400, `El precio tiene que ser mayor que la oferta (C$${offer.priceCordobas}). Quitá o cambiá la oferta primero.`, {
+      fields: ['priceCordobas'],
+    });
+  }
+  const item = await Items.update(req.user.storeId, req.item.id, fields);
+  res.json({ item: adminItem(item, originOf(req)) });
+});
+
+// Cost, bale and final price: owner-only numbers for the finance panel.
+adminRouter.patch('/items/:id/finance', async (req, res) => {
+  const f = parseItemFinance(req.body || {});
+  await assertOwnPurchase(req.user.storeId, f.purchaseId);
+  if (f.soldPriceCordobas !== undefined && req.item.status !== 'sold') {
+    throw new HttpError(409, 'El precio final se registra cuando la prenda está vendida.', { fields: ['soldPriceCordobas'] });
+  }
+  let item = await Items.setCosting(req.user.storeId, req.item.id, f);
+  if (f.soldPriceCordobas !== undefined) item = await Items.setSoldPrice(req.user.storeId, req.item.id, f.soldPriceCordobas);
+  res.json({ item: adminItem(item, originOf(req)) });
+});
+
+// Offers: a lower price, optionally until a day. Ends by itself.
+adminRouter.put('/items/:id/offer', async (req, res) => {
+  if (req.item.status === 'sold') throw new HttpError(409, 'Esta prenda ya se vendió.');
+  const { priceCordobas, endsAt } = parseOffer(req.body || {}, req.item.priceCordobas);
+  const item = await Items.setOffer(req.user.storeId, req.item.id, priceCordobas, endsAt);
+  res.json({ item: adminItem(item, originOf(req)) });
+});
+
+adminRouter.delete('/items/:id/offer', async (req, res) => {
+  const item = await Items.clearOffer(req.user.storeId, req.item.id);
   res.json({ item: adminItem(item, originOf(req)) });
 });
 
@@ -138,7 +197,7 @@ adminRouter.delete('/items/:id', async (req, res) => {
 
 adminRouter.post('/items/:id/sell', async (req, res) => {
   const { item } = req;
-  const sold = await sellDirectly(req.user.storeId, item.id, parseSaleChannel(req.body?.channel));
+  const sold = await sellDirectly(req.user.storeId, item.id, parseSaleChannel(req.body?.channel), parseFinalPrice(req.body));
   res.json({ item: adminItem(sold, originOf(req)) });
 });
 
@@ -172,11 +231,95 @@ adminRouter.get('/orders', async (req, res) => {
 });
 
 adminRouter.post('/orders/:id/confirm', async (req, res) => {
-  const order = await confirmOrder(req.user.storeId, req.order.id);
+  const order = await confirmOrder(req.user.storeId, req.order.id, parseFinalPrice(req.body));
   res.json({ order: adminOrder(order, originOf(req)) });
 });
 
 adminRouter.post('/orders/:id/cancel', async (req, res) => {
   const order = await cancelOrder(req.user.storeId, req.order.id);
   res.json({ order: adminOrder(order, originOf(req)) });
+});
+
+// --- Bales (pacas) ---------------------------------------------------------
+
+adminRouter.get('/purchases', async (req, res) => {
+  const report = await loadFinance(req.user.storeId, defaultPeriod());
+  const stats = new Map(report.bales.map((b) => [b.id, b]));
+  const purchases = await Purchases.list(req.user.storeId);
+  res.json({ purchases: purchases.map((p) => ({ ...adminPurchase(p), stats: baleStats(stats.get(p.id)) })) });
+});
+
+adminRouter.post('/purchases', async (req, res) => {
+  const storeId = req.user.storeId;
+  const clientRequestId = parseClientRequestId(req.body);
+  if (clientRequestId) {
+    const existing = await Purchases.findByClientRequestId(storeId, clientRequestId);
+    if (existing) return res.status(200).json({ purchase: adminPurchase(existing), duplicate: true });
+  }
+  const purchase = await Purchases.create(storeId, parsePurchaseFields(req.body || {}), clientRequestId);
+  res.status(201).json({ purchase: adminPurchase(purchase) });
+});
+
+adminRouter.get('/purchases/:id', async (req, res) => {
+  const storeId = req.user.storeId;
+  const report = await loadFinance(storeId, defaultPeriod());
+  const items = await Items.listByPurchase(storeId, req.purchase.id);
+  const expenses = (await Expenses.list(storeId)).filter((e) => e.purchase?.id === req.purchase.id);
+  res.json({
+    purchase: { ...adminPurchase(req.purchase), stats: baleStats(report.bales.find((b) => b.id === req.purchase.id)) },
+    items: items.map((i) => adminItem(i, originOf(req))),
+    expenses: expenses.map(adminExpense),
+  });
+});
+
+adminRouter.patch('/purchases/:id', async (req, res) => {
+  const purchase = await Purchases.update(req.user.storeId, req.purchase.id, parsePurchaseFields(req.body || {}, { partial: true }));
+  res.json({ purchase: adminPurchase(purchase) });
+});
+
+adminRouter.delete('/purchases/:id', async (req, res) => {
+  if (!(await Purchases.remove(req.user.storeId, req.purchase.id))) {
+    throw new HttpError(409, 'Esta paca tiene prendas o gastos. Quitalos primero para borrarla.');
+  }
+  res.status(204).end();
+});
+
+// The bale's results without repeating the purchase fields already in the answer.
+const BALE_STAT_KEYS = ['pieceCount', 'expensesCordobas', 'totalCostCordobas', 'itemCount', 'soldCount', 'leftCount', 'unregisteredCount', 'revenueCordobas', 'profitCordobas', 'recoveredPct', 'leftValueCordobas', 'projectedProfitCordobas'];
+function baleStats(b) {
+  return b ? Object.fromEntries(BALE_STAT_KEYS.map((k) => [k, b[k]])) : null;
+}
+
+// --- Expenses --------------------------------------------------------------
+
+adminRouter.get('/expenses', async (req, res) => {
+  // Optional filter; without it, every expense (newest first, max 1000).
+  const range = { from: parseDay(req.query.from, { field: 'from' }), to: parseDay(req.query.to, { field: 'to' }) };
+  const expenses = await Expenses.list(req.user.storeId, range);
+  res.json({ expenses: expenses.map(adminExpense) });
+});
+
+adminRouter.post('/expenses', async (req, res) => {
+  const storeId = req.user.storeId;
+  const clientRequestId = parseClientRequestId(req.body);
+  if (clientRequestId) {
+    const existing = await Expenses.findByClientRequestId(storeId, clientRequestId);
+    if (existing) return res.status(200).json({ expense: adminExpense(existing), duplicate: true });
+  }
+  const fields = parseExpenseFields(req.body || {}, Expenses.EXPENSE_KINDS);
+  await assertOwnPurchase(storeId, fields.purchaseId);
+  const expense = await Expenses.create(storeId, fields, clientRequestId);
+  res.status(201).json({ expense: adminExpense(expense) });
+});
+
+adminRouter.delete('/expenses/:id', async (req, res) => {
+  await Expenses.remove(req.user.storeId, req.expense.id);
+  res.status(204).end();
+});
+
+// --- Finance report ----------------------------------------------------------
+
+adminRouter.get('/finance', async (req, res) => {
+  const period = parsePeriod(req.query, defaultPeriod());
+  res.json(await loadFinance(req.user.storeId, period));
 });

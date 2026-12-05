@@ -74,7 +74,15 @@ export default function ReservePage() {
           <p className="summary-meta">
             Talla {item.size} · {item.ref}
           </p>
-          <p className="summary-price">{item.priceLabel}</p>
+          <p className="summary-price">
+            {item.offer && (
+              <s className="price-was">
+                <span className="visually-hidden">Antes </span>
+                {item.offer.originalPriceLabel}
+              </s>
+            )}{' '}
+            {item.priceLabel}
+          </p>
         </div>
       </div>
 

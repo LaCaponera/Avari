@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Avari API",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Contract for the Avari store API, shared by the customer website (Web Development II) and the owner phone app (Cross-Platform Mobile). Endpoints MUST match this file: test/contract.test.js fails otherwise.\n\nAuth: owner routes accept a JWT either in the HttpOnly session cookie (web) or as a Bearer token (phone app, stored in the OS keychain). Every owner query is scoped to the user's store (row-level access control).\n\nErrors: JSON `{ error }` in Spanish, ready to show to people."
   },
   "servers": [
@@ -23,6 +23,10 @@
     {
       "name": "owner",
       "description": "Phone app and web admin; scoped to the user's store"
+    },
+    {
+      "name": "finance",
+      "description": "Owner-only money: costs, bales, expenses, profit"
     }
   ],
   "paths": {
@@ -93,6 +97,19 @@
               "type": "string",
               "maxLength": 30
             }
+          },
+          {
+            "name": "offers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true"
+              ]
+            },
+            "description": "Only garments with an active offer"
           }
         ],
         "responses": {
@@ -851,6 +868,12 @@
                       "in_person",
                       "other"
                     ]
+                  },
+                  "finalPriceCordobas": {
+                    "type": [
+                      "integer",
+                      "string"
+                    ]
                   }
                 },
                 "required": [],
@@ -895,6 +918,265 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/items/{id}/finance": {
+      "patch": {
+        "operationId": "adminItemFinance",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          }
+        ],
+        "summary": "Cost, bale and final price (null clears)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "costCordobas": {
+                    "type": [
+                      "integer",
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "purchaseId": {
+                    "type": [
+                      "string",
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "soldPriceCordobas": {
+                    "type": [
+                      "integer",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/AdminItem"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/items/{id}/offer": {
+      "put": {
+        "operationId": "adminSetOffer",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          }
+        ],
+        "summary": "Put the garment on offer (price or percentOff, optional last day)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "priceCordobas": {
+                    "type": [
+                      "integer",
+                      "string"
+                    ]
+                  },
+                  "percentOff": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "endsOn": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Last day of the offer (store local time)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/AdminItem"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "adminClearOffer",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/AdminItem"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -1093,6 +1375,558 @@
         }
       }
     },
+    "/api/admin/purchases": {
+      "get": {
+        "operationId": "adminListPurchases",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Bales with their results",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "purchases": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Purchase"
+                      }
+                    }
+                  },
+                  "required": [
+                    "purchases"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "adminCreatePurchase",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Register a bale/lot. Idempotent with clientRequestId.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseFields"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "purchase": {
+                      "$ref": "#/components/schemas/Purchase"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "purchase"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Duplicate retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "purchase": {
+                      "$ref": "#/components/schemas/Purchase"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "purchase"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/purchases/{id}": {
+      "get": {
+        "operationId": "adminGetPurchase",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "purchase": {
+                      "$ref": "#/components/schemas/Purchase"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminItem"
+                      }
+                    },
+                    "expenses": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Expense"
+                      }
+                    }
+                  },
+                  "required": [
+                    "purchase",
+                    "items",
+                    "expenses"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "adminUpdatePurchase",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseFields"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "purchase": {
+                      "$ref": "#/components/schemas/Purchase"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "purchase"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "adminDeletePurchase",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          }
+        ],
+        "summary": "Only an empty bale",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/expenses": {
+      "get": {
+        "operationId": "adminListExpenses",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "expenses": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Expense"
+                      }
+                    }
+                  },
+                  "required": [
+                    "expenses"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "adminCreateExpense",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Transport, washing, shipping… (optionally of a bale). Idempotent with clientRequestId.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseFields"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "expense": {
+                      "$ref": "#/components/schemas/Expense"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "expense"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Duplicate retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "expense": {
+                      "$ref": "#/components/schemas/Expense"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "expense"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/expenses/{id}": {
+      "delete": {
+        "operationId": "adminDeleteExpense",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/finance": {
+      "get": {
+        "operationId": "adminFinance",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Revenue, costs, profit, bales and breakdowns for a period (default: this month)",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/admin/orders": {
       "get": {
         "operationId": "adminListOrders",
@@ -1178,6 +2012,27 @@
           }
         ],
         "summary": "Payment verified: the garment is sold",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "finalPriceCordobas": {
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "description": "What the customer actually paid (haggling). Default: the agreed/current price."
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Confirmed",
@@ -1411,6 +2266,17 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Offer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Active offer: priceCordobas is already the offer price"
           }
         },
         "required": [
@@ -1428,7 +2294,8 @@
           "status",
           "photo",
           "whatsappUrl",
-          "createdAt"
+          "createdAt",
+          "offer"
         ],
         "additionalProperties": false
       },
@@ -1533,6 +2400,17 @@
             "type": "string",
             "format": "date-time"
           },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Offer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Active offer: priceCordobas is already the offer price"
+          },
           "id": {
             "type": "string"
           },
@@ -1563,6 +2441,76 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "listPriceCordobas": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Price without offer"
+          },
+          "offerSettings": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "priceCordobas": {
+                    "type": "integer"
+                  },
+                  "endsAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "priceCordobas",
+                  "endsAt",
+                  "active"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costCordobas": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "purchase": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "soldPriceCordobas": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1581,13 +2529,19 @@
           "photo",
           "whatsappUrl",
           "createdAt",
+          "offer",
           "id",
           "activeOrder",
           "soldAt",
           "saleChannel",
           "instagram",
           "caption",
-          "updatedAt"
+          "updatedAt",
+          "listPriceCordobas",
+          "offerSettings",
+          "costCordobas",
+          "purchase",
+          "soldPriceCordobas"
         ],
         "additionalProperties": false
       },
@@ -1946,6 +2900,675 @@
           "instagramHandle",
           "whatsappUrl",
           "categories"
+        ],
+        "additionalProperties": false
+      },
+      "Offer": {
+        "type": "object",
+        "properties": {
+          "originalPriceCordobas": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "originalPriceLabel": {
+            "type": "string"
+          },
+          "percentOff": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "endsAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "originalPriceCordobas",
+          "originalPriceLabel",
+          "percentOff",
+          "endsAt"
+        ],
+        "additionalProperties": false
+      },
+      "Purchase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "purchasedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "costCordobas": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pieceCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BaleStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "supplier",
+          "purchasedOn",
+          "costCordobas",
+          "notes",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "BaleStats": {
+        "type": "object",
+        "properties": {
+          "pieceCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expensesCordobas": {
+            "type": "integer"
+          },
+          "totalCostCordobas": {
+            "type": "integer"
+          },
+          "itemCount": {
+            "type": "integer"
+          },
+          "soldCount": {
+            "type": "integer"
+          },
+          "leftCount": {
+            "type": "integer"
+          },
+          "unregisteredCount": {
+            "type": "integer"
+          },
+          "revenueCordobas": {
+            "type": "integer"
+          },
+          "profitCordobas": {
+            "type": "integer"
+          },
+          "recoveredPct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "leftValueCordobas": {
+            "type": "integer"
+          },
+          "projectedProfitCordobas": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pieceCount",
+          "expensesCordobas",
+          "totalCostCordobas",
+          "itemCount",
+          "soldCount",
+          "leftCount",
+          "unregisteredCount",
+          "revenueCordobas",
+          "profitCordobas",
+          "recoveredPct",
+          "leftValueCordobas",
+          "projectedProfitCordobas"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseFields": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "supplier": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "purchasedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "costCordobas": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "pieceCount": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "description": "Pieces that came in the bale (optional)"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "clientRequestId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "Expense": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "transporte",
+              "lavado",
+              "envio",
+              "empaque",
+              "publicidad",
+              "otro"
+            ]
+          },
+          "amountCordobas": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "spentOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          },
+          "purchase": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amountCordobas",
+          "spentOn",
+          "note",
+          "purchase",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "ExpenseFields": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "transporte",
+              "lavado",
+              "envio",
+              "empaque",
+              "publicidad",
+              "otro"
+            ]
+          },
+          "amountCordobas": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "spentOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "purchaseId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          },
+          "clientRequestId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "amountCordobas"
+        ],
+        "additionalProperties": false
+      },
+      "Group": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "soldCount": {
+            "type": "integer"
+          },
+          "revenueCordobas": {
+            "type": "integer"
+          },
+          "profitCordobas": {
+            "type": "integer"
+          },
+          "averageDaysToSell": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "soldCount",
+          "revenueCordobas",
+          "profitCordobas",
+          "averageDaysToSell"
+        ],
+        "additionalProperties": false
+      },
+      "FinanceReport": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "revenueCordobas": {
+                "type": "integer"
+              },
+              "costOfSalesCordobas": {
+                "type": "integer"
+              },
+              "generalExpensesCordobas": {
+                "type": "integer"
+              },
+              "profitCordobas": {
+                "type": "integer"
+              },
+              "marginPct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "soldCount": {
+                "type": "integer"
+              },
+              "averageSaleCordobas": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "averageDaysToSell": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "discountsCordobas": {
+                "type": "integer"
+              },
+              "soldWithoutCost": {
+                "type": "integer"
+              },
+              "invested": {
+                "type": "object",
+                "properties": {
+                  "balesCordobas": {
+                    "type": "integer"
+                  },
+                  "piecesCordobas": {
+                    "type": "integer"
+                  },
+                  "expensesCordobas": {
+                    "type": "integer"
+                  },
+                  "totalCordobas": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "balesCordobas",
+                  "piecesCordobas",
+                  "expensesCordobas",
+                  "totalCordobas"
+                ],
+                "additionalProperties": false
+              },
+              "cashFlowCordobas": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "revenueCordobas",
+              "costOfSalesCordobas",
+              "generalExpensesCordobas",
+              "profitCordobas",
+              "marginPct",
+              "soldCount",
+              "averageSaleCordobas",
+              "averageDaysToSell",
+              "discountsCordobas",
+              "soldWithoutCost",
+              "invested",
+              "cashFlowCordobas"
+            ],
+            "additionalProperties": false
+          },
+          "inventory": {
+            "type": "object",
+            "properties": {
+              "unsoldCount": {
+                "type": "integer"
+              },
+              "valueCordobas": {
+                "type": "integer"
+              },
+              "costCordobas": {
+                "type": "integer"
+              },
+              "potentialProfitCordobas": {
+                "type": "integer"
+              },
+              "withoutCost": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "unsoldCount",
+              "valueCordobas",
+              "costCordobas",
+              "potentialProfitCordobas",
+              "withoutCost"
+            ],
+            "additionalProperties": false
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}$"
+                },
+                "revenueCordobas": {
+                  "type": "integer"
+                },
+                "profitCordobas": {
+                  "type": "integer"
+                },
+                "soldCount": {
+                  "type": "integer"
+                },
+                "investedCordobas": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "month",
+                "revenueCordobas",
+                "profitCordobas",
+                "soldCount",
+                "investedCordobas"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "byCategory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            }
+          },
+          "bySize": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            }
+          },
+          "byChannel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            }
+          },
+          "byBrand": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            }
+          },
+          "bales": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "supplier": {
+                  "type": "string"
+                },
+                "purchasedOn": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "costCordobas": {
+                  "type": "integer"
+                },
+                "pieceCount": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "expensesCordobas": {
+                  "type": "integer"
+                },
+                "totalCostCordobas": {
+                  "type": "integer"
+                },
+                "itemCount": {
+                  "type": "integer"
+                },
+                "soldCount": {
+                  "type": "integer"
+                },
+                "leftCount": {
+                  "type": "integer"
+                },
+                "unregisteredCount": {
+                  "type": "integer"
+                },
+                "revenueCordobas": {
+                  "type": "integer"
+                },
+                "profitCordobas": {
+                  "type": "integer"
+                },
+                "recoveredPct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "leftValueCordobas": {
+                  "type": "integer"
+                },
+                "projectedProfitCordobas": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "supplier",
+                "purchasedOn",
+                "costCordobas",
+                "pieceCount",
+                "expensesCordobas",
+                "totalCostCordobas",
+                "itemCount",
+                "soldCount",
+                "leftCount",
+                "unregisteredCount",
+                "revenueCordobas",
+                "profitCordobas",
+                "recoveredPct",
+                "leftValueCordobas",
+                "projectedProfitCordobas"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missingCost": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "ref": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "ref",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "count",
+              "items"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "period",
+          "totals",
+          "inventory",
+          "months",
+          "byCategory",
+          "bySize",
+          "byChannel",
+          "byBrand",
+          "bales",
+          "missingCost"
         ],
         "additionalProperties": false
       },

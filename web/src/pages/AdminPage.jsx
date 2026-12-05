@@ -23,6 +23,15 @@ const CHANNELS = [
   { key: 'in_person', label: 'En persona' },
   { key: 'other', label: 'Otro' },
 ]
+// Asks how much the customer actually paid (haggling), with the price filled in.
+// null = cancelled.
+function askFinalPrice(label, price) {
+  const answer = window.prompt(`¿Cuánto pagó el cliente por ${label}? (C$)`, String(price))
+  if (answer === null) return null
+  const n = Number(String(answer).replace(/[^\d]/g, ''))
+  return n > 0 ? n : price
+}
+
 const when = (d) => (d ? new Date(d).toLocaleString('es-NI', { dateStyle: 'medium', timeStyle: 'short' }) : '')
 
 function Login({ onDone }) {
@@ -87,11 +96,14 @@ function Orders({ onChange }) {
   }, [load])
 
   async function act(order, action) {
-    const ok = action === 'confirm' ? window.confirm(`¿Confirmás el pago de ${order.itemRef} (${order.priceLabel})? La prenda queda vendida.`) : window.confirm(`¿Liberás ${order.itemRef}? Vuelve al catálogo.`)
-    if (!ok) return
+    let finalPrice
+    if (action === 'confirm') {
+      finalPrice = askFinalPrice(order.itemRef, order.priceCordobas)
+      if (finalPrice === null) return
+    } else if (!window.confirm(`¿Liberás ${order.itemRef}? Vuelve al catálogo.`)) return
     setBusy(order.id)
     try {
-      await admin.orderAction(order.id, action)
+      await admin.orderAction(order.id, action, finalPrice)
       await load()
       onChange()
     } catch (err) {
@@ -175,9 +187,11 @@ function Inventory({ version }) {
 
   async function sell(item, channel) {
     if (!channel) return
+    const finalPrice = askFinalPrice(item.ref, item.priceCordobas)
+    if (finalPrice === null) return
     setBusy(item.id)
     try {
-      await admin.sell(item.id, channel)
+      await admin.sell(item.id, channel, finalPrice)
       await load()
     } catch (err) {
       setError(err.message)
@@ -223,7 +237,8 @@ function Inventory({ version }) {
                 <Link to={`/p/${i.ref}`}>
                   <strong>{i.ref}</strong>
                 </Link>{' '}
-                · {i.title} · Talla {i.size} · <span className="tnum">{i.priceLabel}</span>
+                · {i.title} · Talla {i.size} · <span className="tnum">{i.status === 'sold' && i.soldPriceCordobas ? `C$${i.soldPriceCordobas.toLocaleString('en-US')} (final)` : i.priceLabel}</span>
+                {i.offer && i.status !== 'sold' && <span className="admin-offer"> · Oferta −{i.offer.percentOff}%</span>}
               </p>
               <p className="admin-meta">
                 {i.status === 'sold' ? `Vendida por ${CHANNELS.find((c) => c.key === i.saleChannel)?.label || 'la web'} · ${when(i.soldAt)}` : `Publicada ${when(i.createdAt)}`}

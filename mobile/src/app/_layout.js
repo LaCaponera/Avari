@@ -49,6 +49,10 @@ function AuthGate() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="item/[id]" options={{ title: 'Prenda' }} />
+        <Stack.Screen name="purchase/[id]" options={{ title: 'Paca' }} />
+        <Stack.Screen name="purchase/new" options={{ title: 'Nueva paca', presentation: 'modal' }} />
+        <Stack.Screen name="expense/new" options={{ title: 'Nuevo gasto', presentation: 'modal' }} />
+        <Stack.Screen name="finance/missing" options={{ title: 'Prendas sin costo' }} />
         <Stack.Screen name="+not-found" options={{ title: 'No encontrado' }} />
       </Stack>
     </>

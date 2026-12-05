@@ -14,6 +14,7 @@ import { randomInt } from 'node:crypto';
 import { db, PG } from '../db/index.js';
 import { HttpError } from '../middleware/errors.js';
 import * as Items from '../repos/items.js';
+import { EFFECTIVE_PRICE } from '../repos/items.js';
 import * as Orders from '../repos/orders.js';
 
 export const HOLD_HOURS = 24;
@@ -50,9 +51,11 @@ export async function reserveItem(storeId, ref, customer) {
     orderId = await db().tx(async (q) => {
       // Step 1: claim the garment. Only one transaction can match "available".
       const { rows: claimed } = await q(
-        `UPDATE items SET status = 'reserved', updated_at = now()
-          WHERE store_id = $1 AND ref = $2 AND status = 'available' AND archived_at IS NULL
-          RETURNING id, price_cordobas`,
+        // The order keeps the price at this moment: the offer price if an
+        // offer is active, so a later change never alters what was agreed.
+        `UPDATE items i SET status = 'reserved', updated_at = now()
+          WHERE i.store_id = $1 AND i.ref = $2 AND i.status = 'available' AND i.archived_at IS NULL
+          RETURNING i.id, ${EFFECTIVE_PRICE} AS price_cordobas`,
         [storeId, ref],
       );
       if (!claimed[0]) {
@@ -98,7 +101,7 @@ export async function reserveItem(storeId, ref, customer) {
   return { order, item };
 }
 
-async function transitionOrder(storeId, orderId, sql, itemSql, verb) {
+async function transitionOrder(storeId, orderId, sql, itemSql, verb, itemParams = (row) => [row.item_id]) {
   const result = await db().tx(async (q) => {
     const { rows } = await q(sql, [orderId, storeId]);
     if (!rows[0]) {
@@ -106,23 +109,25 @@ async function transitionOrder(storeId, orderId, sql, itemSql, verb) {
       if (!found[0]) throw new HttpError(404, 'Pedido no encontrado.');
       throw new HttpError(409, `Este pedido ya está ${found[0].status === 'confirmed' ? 'confirmado' : 'cancelado'}.`);
     }
-    await q(itemSql, [rows[0].item_id]);
+    await q(itemSql, itemParams(rows[0]));
     return rows[0].id;
   });
   if (!result) throw new HttpError(409, `Este pedido cambió mientras lo ${verb}. Actualizá la lista.`);
   return Orders.findById(storeId, result);
 }
 
-// The owner verified the transfer or received the cash.
-export function confirmOrder(storeId, orderId) {
+// The owner verified the transfer or received the cash. finalPrice is what
+// the customer actually paid (haggling); by default the price agreed in the order.
+export function confirmOrder(storeId, orderId, finalPrice = null) {
   return transitionOrder(
     storeId,
     orderId,
     `UPDATE orders SET status = 'confirmed', confirmed_at = now()
-      WHERE id = $1 AND store_id = $2 AND status = 'pending' RETURNING id, item_id`,
-    `UPDATE items SET status = 'sold', sold_at = now(), sale_channel = 'web', updated_at = now()
+      WHERE id = $1 AND store_id = $2 AND status = 'pending' RETURNING id, item_id, price_cordobas`,
+    `UPDATE items SET status = 'sold', sold_at = now(), sale_channel = 'web', sold_price_cordobas = $2, updated_at = now()
       WHERE id = $1 AND status = 'reserved'`,
     'confirmabas',
+    (row) => [row.item_id, finalPrice ?? row.price_cordobas],
   );
 }
 
@@ -139,12 +144,14 @@ export function cancelOrder(storeId, orderId) {
 }
 
 // Sale closed by Instagram DM, WhatsApp or in person.
-export async function sellDirectly(storeId, itemId, channel) {
+// finalPrice: what the customer paid; by default the current price (with offer).
+export async function sellDirectly(storeId, itemId, channel, finalPrice = null) {
   const { rows } = await db().query(
-    `UPDATE items SET status = 'sold', sold_at = now(), sale_channel = $3, updated_at = now()
-      WHERE store_id = $1 AND id = $2 AND status = 'available' AND archived_at IS NULL
-      RETURNING id`,
-    [storeId, itemId, channel],
+    `UPDATE items i SET status = 'sold', sold_at = now(), sale_channel = $3,
+            sold_price_cordobas = COALESCE($4::integer, ${EFFECTIVE_PRICE}), updated_at = now()
+      WHERE i.store_id = $1 AND i.id = $2 AND i.status = 'available' AND i.archived_at IS NULL
+      RETURNING i.id`,
+    [storeId, itemId, channel, finalPrice],
   );
   if (rows[0]) return Items.findById(storeId, itemId);
   const existing = await Items.findById(storeId, itemId);
@@ -159,7 +166,7 @@ export async function sellDirectly(storeId, itemId, channel) {
 // their order, so the order history stays consistent.
 export async function markAvailableAgain(storeId, itemId) {
   const { rows } = await db().query(
-    `UPDATE items SET status = 'available', sold_at = NULL, sale_channel = NULL, updated_at = now()
+    `UPDATE items SET status = 'available', sold_at = NULL, sale_channel = NULL, sold_price_cordobas = NULL, updated_at = now()
       WHERE store_id = $1 AND id = $2 AND status = 'sold' AND sale_channel <> 'web' AND archived_at IS NULL
       RETURNING id`,
     [storeId, itemId],

@@ -19,7 +19,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: api/package-lock.json }
       - run: npm ci
       - run: npm test                      # API + OWASP security tests + OpenAPI contract
-      - run: npm run redteam               # 21 attacks over HTTP; exits 1 if any succeeds
+      - run: npm run redteam               # 23 attacks over HTTP; exits 1 if any succeeds
       - run: npm audit --audit-level=high  # fail on high/critical CVEs
       - uses: actions/upload-artifact@v4
         if: always()

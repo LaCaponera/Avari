@@ -33,6 +33,7 @@ const samples = [
     notes: 'Trucker de mezclilla, sin desgaste visible.',
     daysAgo: 1,
     sample: 'denim-jacket',
+    bale: 'A',
   },
   {
     garment: 'Camisa',
@@ -44,6 +45,7 @@ const samples = [
     notes: 'Oxford de algodón, cuello abotonado. Muy buen estado.',
     daysAgo: 1,
     sample: 'oxford-shirt',
+    cost: 220,
   },
   {
     garment: 'Botas',
@@ -55,8 +57,9 @@ const samples = [
     notes: 'Chelsea de cuero.',
     daysAgo: 1,
     sample: 'chelsea-boots',
+    cost: 450,
   },
-  { garment: 'Suéter', brand: 'J.Crew', size: 'M', color: 'verde', category: 'casual', price: 700, daysAgo: 1, sample: 'green-sweater' },
+  { garment: 'Suéter', brand: 'J.Crew', size: 'M', color: 'verde', category: 'casual', price: 700, daysAgo: 1, sample: 'green-sweater', bale: 'A' },
   {
     garment: 'Chaqueta',
     brand: 'Wrangler',
@@ -66,9 +69,11 @@ const samples = [
     price: 880,
     daysAgo: 2,
     sample: 'denim-jacket-2',
+    bale: 'B',
+    offer: { percent: 20 },
   },
   // Older pieces still for sale.
-  { garment: 'Sudadera', brand: 'Nike', size: 'L', color: 'gris', category: 'deportiva', price: 480, daysAgo: 9, sample: 'grey-hoodie' },
+  { garment: 'Sudadera', brand: 'Nike', size: 'L', color: 'gris', category: 'deportiva', price: 480, daysAgo: 9, sample: 'grey-hoodie', bale: 'A', offer: { price: 399, endsInDays: 5 } },
   {
     garment: 'Cinturón',
     brand: 'Tommy Hilfiger',
@@ -78,6 +83,7 @@ const samples = [
     price: 250,
     daysAgo: 14,
     sample: 'black-belt',
+    offer: { price: 190 }, // no cost on purpose: shows the "sin costo" warning
   },
   // Recently sold.
   {
@@ -90,6 +96,8 @@ const samples = [
     daysAgo: 6,
     soldDaysAgo: 1,
     sample: 'white-tee',
+    bale: 'A',
+    channel: 'whatsapp',
   },
   {
     garment: 'Polo',
@@ -101,6 +109,8 @@ const samples = [
     daysAgo: 5,
     soldDaysAgo: 2,
     sample: 'navy-polo',
+    cost: 260,
+    final: 680, // haggled
   },
   {
     garment: 'Pantalón',
@@ -112,6 +122,8 @@ const samples = [
     daysAgo: 8,
     soldDaysAgo: 3,
     sample: 'dark-jeans',
+    bale: 'A',
+    channel: 'in_person',
   },
   {
     garment: 'Camisa',
@@ -123,24 +135,76 @@ const samples = [
     daysAgo: 7,
     soldDaysAgo: 4,
     sample: 'oxford-shirt-2',
+    cost: 200,
+    final: 560,
   },
+  // Older sales, so the finance panel has a few months of history.
+  ...[
+    [35, 420, 380, 'whatsapp', 'Camiseta', 'Nike', 'white-tee'],
+    [48, 650, 650, 'instagram', 'Camisa', 'Ralph Lauren', 'oxford-shirt'],
+    [70, 900, 820, 'in_person', 'Chaqueta', "Levi's", 'denim-jacket'],
+    [95, 520, 520, 'instagram', 'Polo', 'Lacoste', 'navy-polo'],
+    [125, 300, 280, 'whatsapp', 'Camiseta', 'Adidas', 'white-tee'],
+    [150, 1100, 1000, 'in_person', 'Botas', 'Clarks', 'chelsea-boots'],
+  ].map(([soldDaysAgo, price, final, channel, garment, brand, sample], i) => ({
+    photoKey: `${sample}-history-${i}`,
+    garment,
+    brand,
+    size: 'M',
+    color: '',
+    category: garment === 'Botas' ? 'calzado' : 'casual',
+    price,
+    final,
+    channel,
+    cost: Math.round(price * 0.35),
+    daysAgo: soldDaysAgo + 6,
+    soldDaysAgo,
+    sample,
+  })),
 ];
 
 const now = Date.now();
+const day = (daysAgo) => new Date(now - daysAgo * DAY).toISOString().slice(0, 10);
 const storeId = publicStoreId();
+
+// Two bales and some expenses (finance panel demo).
+const bale = async (name, cost, daysAgo, supplier, pieces) =>
+  (
+    await db().query(
+      'INSERT INTO purchases (store_id, name, supplier, cost_cordobas, purchased_on, piece_count) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [storeId, name, supplier, cost, day(daysAgo), pieces],
+    )
+  ).rows[0].id;
+const bales = { A: await bale('Paca americana #1', 2400, 20, 'Mercado Oriental', 12), B: await bale('Paca mixta', 900, 10, 'Distribuidora', 6) };
+const expense = (kind, amount, daysAgo, purchaseId = null, note = '') =>
+  db().query('INSERT INTO expenses (store_id, purchase_id, kind, amount_cordobas, spent_on, note) VALUES ($1, $2, $3, $4, $5, $6)', [
+    storeId,
+    purchaseId,
+    kind,
+    amount,
+    day(daysAgo),
+    note,
+  ]);
+await expense('transporte', 250, 20, bales.A, 'Bus + taxi con la paca');
+await expense('lavado', 300, 18, bales.A);
+await expense('transporte', 150, 10, bales.B);
+await expense('empaque', 120, 3, null, 'Bolsas y etiquetas');
+await expense('publicidad', 300, 2, null, 'Anuncio en Instagram');
+
 for (const s of samples) {
   const createdAt = new Date(now - s.daysAgo * DAY);
   const soldAt = s.soldDaysAgo != null ? new Date(now - s.soldDaysAgo * DAY) : null;
   await db().tx(async (q) => {
     const { rows: ph } = await q(`INSERT INTO photos (provider, key, url) VALUES ('sample', $1, $2) RETURNING id`, [
-      s.sample,
+      s.photoKey || s.sample,
       `/samples/${s.sample}.webp`,
     ]);
     const { rows: seq } = await q(`SELECT nextval('item_ref_seq')::int AS n`);
     await q(
       `INSERT INTO items (store_id, ref, garment, brand, size, color, category_key, price_cordobas, notes, photo_id,
-                          status, sale_channel, sold_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)`,
+                          status, sale_channel, sold_at, created_at, updated_at,
+                          cost_cordobas, purchase_id, sold_price_cordobas, offer_price_cordobas, offer_ends_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, $15, $16, $17, $18, $19)`,
       [
         storeId,
         `${config.store.refPrefix}-${String(seq[0].n).padStart(3, '0')}`,
@@ -153,9 +217,14 @@ for (const s of samples) {
         s.notes || '',
         ph[0].id,
         soldAt ? 'sold' : 'available',
-        soldAt ? 'instagram' : null,
+        soldAt ? s.channel || 'instagram' : null,
         soldAt,
         createdAt,
+        s.cost ?? null,
+        s.bale ? bales[s.bale] : null,
+        soldAt ? (s.final ?? s.price) : null,
+        s.offer ? (s.offer.price ?? Math.round(s.price * (1 - s.offer.percent / 100))) : null,
+        s.offer?.endsInDays ? new Date(now + s.offer.endsInDays * DAY) : null,
       ],
     );
   });

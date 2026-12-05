@@ -27,7 +27,8 @@ publicRouter.get('/config', (req, res) => {
 // their page still works (old Instagram posts may link to them).
 publicRouter.get('/items', async (req, res) => {
   const category = typeof req.query.category === 'string' && req.query.category ? req.query.category : null;
-  const items = await Items.listForCatalog(publicStoreId(), category);
+  const offersOnly = req.query.offers === '1' || req.query.offers === 'true';
+  const items = await Items.listForCatalog(publicStoreId(), category, { offersOnly });
   const origin = originOf(req);
   res.json({ items: items.map((i) => publicItem(i, origin)) });
 });

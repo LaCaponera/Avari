@@ -22,13 +22,15 @@ function hashtag(text) {
   );
 }
 
-// The Instagram caption is generated from the same data Daniel typed once.
+// The Instagram caption is generated from the same data the owner typed once.
 // Instagram captions do not make links clickable, so we point to the bio.
 export function instagramCaption(item) {
   const lines = [
     `${itemTitle(item)} · Talla ${item.size}`,
     item.color ? `Color: ${item.color}` : null,
-    formatCordobas(item.priceCordobas),
+    item.offer?.active
+      ? `OFERTA: ${formatCordobas(item.offer.priceCordobas)} (antes ${formatCordobas(item.priceCordobas)})`
+      : formatCordobas(item.priceCordobas),
     item.notes ? `\n${item.notes}` : null,
     '',
     `Ref. ${item.ref}`,

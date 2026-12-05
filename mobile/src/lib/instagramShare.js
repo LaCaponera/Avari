@@ -1,7 +1,7 @@
 // Assisted Instagram publishing (works in Expo Go, no Meta permissions):
 //   1. copy the generated caption to the clipboard
 //   2. download the 4:5 photo prepared by the server
-//   3. open the iOS share sheet so Daniel picks Instagram > Feed and pastes.
+//   3. open the iOS share sheet so the owner picks Instagram > Feed and pastes.
 // iOS does not let apps pre-fill an Instagram caption, so pasting is the one
 // manual step left. Nothing is typed twice.
 import * as Clipboard from 'expo-clipboard';

@@ -6,7 +6,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
 import { keepPhotoForLater } from '../data/actions';
 import { api, isNetworkError } from '../lib/api';
+import { parseAmount } from '../lib/money';
 import { useSummary } from '../lib/summary';
+import { usePurchasesViewModel } from './usePurchasesViewModel';
 import { useSync } from './SyncProvider';
 
 export const GARMENTS = ['Camisa', 'Camiseta', 'Blusa', 'Pantalón', 'Short', 'Vestido', 'Falda', 'Chaqueta', 'Sudadera', 'Zapatos'];
@@ -23,6 +25,12 @@ export function useNewItemViewModel() {
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState([]);
   const draftId = useRef(newDraftId());
+  // Cost: by the piece, from a bale, or "later". The mode and the bale are kept
+  // between garments, because a bale is usually uploaded piece after piece.
+  const [costMode, setCostMode] = useState('piece');
+  const [cost, setCost] = useState('');
+  const [purchaseId, setPurchaseId] = useState(null);
+  const { purchases } = usePurchasesViewModel();
   const igAvailable = Boolean(summary?.instagramConfigured) && online;
 
   const set = (name) => (value) => setForm((f) => ({ ...f, [name]: name === 'priceCordobas' ? value.replace(/\D/g, '') : value }));
@@ -44,6 +52,7 @@ export function useNewItemViewModel() {
     if (!form.garment.trim()) m.push('garment');
     if (!form.size.trim()) m.push('size');
     if (!(Number(form.priceCordobas) > 0)) m.push('priceCordobas');
+    if (costMode === 'bale' && !purchaseId) m.push('purchaseId');
     setMissing(m);
     return m.length === 0;
   }
@@ -52,6 +61,7 @@ export function useNewItemViewModel() {
     setPhoto(null);
     setForm(EMPTY);
     setMissing([]);
+    setCost('');
     draftId.current = newDraftId();
   }
 
@@ -60,6 +70,8 @@ export function useNewItemViewModel() {
     if (busy || !validate()) return null;
     setBusy(true);
     const fields = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, String(v).trim()]));
+    if (costMode === 'piece' && parseAmount(cost) !== null) fields.costCordobas = String(parseAmount(cost));
+    if (costMode === 'bale' && purchaseId) fields.purchaseId = purchaseId;
     const clientRequestId = draftId.current;
     try {
       if (online) {
@@ -101,5 +113,14 @@ export function useNewItemViewModel() {
     pickPhoto,
     publish,
     price: Number(form.priceCordobas) || 0,
+    costMode,
+    setCostMode,
+    cost,
+    setCost: (v) => setCost(String(v).replace(/\D/g, '')),
+    purchaseId,
+    setPurchaseId,
+    purchases: purchases || [],
+    // Margin preview while typing: "te deja C$230 (66%)".
+    margin: costMode === 'piece' && parseAmount(cost) !== null && Number(form.priceCordobas) > 0 ? Number(form.priceCordobas) - parseAmount(cost) : null,
   };
 }

@@ -42,8 +42,9 @@ export const admin = {
   login: (email, password) => request('/auth/login', json('POST', { email, password, client: 'web' })),
   logout: () => request('/auth/logout', json('POST')),
   orders: (status) => request(`/admin/orders?status=${encodeURIComponent(status)}`, { credentials: 'same-origin' }),
-  orderAction: (id, action) => request(`/admin/orders/${encodeURIComponent(id)}/${action === 'confirm' ? 'confirm' : 'cancel'}`, json('POST')),
+  orderAction: (id, action, finalPriceCordobas) =>
+    request(`/admin/orders/${encodeURIComponent(id)}/${action === 'confirm' ? 'confirm' : 'cancel'}`, json('POST', finalPriceCordobas ? { finalPriceCordobas } : undefined)),
   items: (status) => request(`/admin/items?status=${encodeURIComponent(status)}`, { credentials: 'same-origin' }),
-  sell: (id, channel) => request(`/admin/items/${encodeURIComponent(id)}/sell`, json('POST', { channel })),
+  sell: (id, channel, finalPriceCordobas) => request(`/admin/items/${encodeURIComponent(id)}/sell`, json('POST', { channel, finalPriceCordobas })),
   available: (id) => request(`/admin/items/${encodeURIComponent(id)}/available`, json('POST')),
 }
