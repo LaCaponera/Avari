@@ -32,8 +32,10 @@ src/lib/api.js      The ONLY file that talks HTTP.
   reached, the action is stored in the encrypted outbox and replayed on
   reconnect / return to foreground. Only actions that make sense later are
   queueable (confirm/cancel order with final price, sell with final price,
-  reactivate, price, new garment, offers, cost/bale, new bale, expenses);
-  Instagram and deleting a garment or bale require a connection and say so.
+  reactivate, price, condition, new garment with all its photos, offers
+  (also in bulk: one action per garment), cost/bale, new bale, expenses);
+  Instagram, adding/removing photos of a published garment, and deleting a
+  garment or bale require a connection and say so.
 - Queued actions must be safe to replay: idempotent on the server, or a 4xx
   that the sync drops and reports to the user. New garments always carry a
   `clientRequestId`.
@@ -74,7 +76,8 @@ src/lib/api.js      The ONLY file that talks HTTP.
 Prefer a few lines of our own over a package when the need is small: the
 finance charts are plain `View`s (`components/charts.js`) and the amount
 dialog is our own `Modal` (`components/PromptModal.js`, because `Alert.prompt`
-is iOS-only).
+is iOS-only), and swipe-to-confirm is `PanResponder` + `Animated`
+(`components/SlideToConfirm.js`) instead of a gesture library.
 
 New packages need a [DEPENDENCY RFC] in `docs/rfcs/` covering OS permissions,
 native code, data it can reach, and `npm audit`. Prefer Expo modules included

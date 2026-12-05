@@ -5,7 +5,7 @@ import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'r
 import { colors } from '../lib/theme';
 import { Status } from '../viewmodels/remoteState';
 import { useSync } from '../viewmodels/SyncProvider';
-import { Button } from './ui';
+import { Button, SkeletonRows } from './ui';
 
 export function ago(ts) {
   if (!ts) return '';
@@ -17,7 +17,7 @@ export function ago(ts) {
 }
 
 // Loading (first time) / Error / Offline for one screen's data.
-export function StateBanner({ state, onRetry }) {
+export function StateBanner({ state, onRetry, skeleton }) {
   if (state.status === Status.OFFLINE) {
     return (
       <View style={[styles.banner, styles.offline]} accessibilityRole="alert">
@@ -36,6 +36,7 @@ export function StateBanner({ state, onRetry }) {
     );
   }
   if (state.status === Status.LOADING && !state.data) {
+    if (skeleton) return <SkeletonRows count={skeleton === true ? 5 : skeleton} />;
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.brand} />

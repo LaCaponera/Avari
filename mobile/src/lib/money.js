@@ -48,6 +48,8 @@ export function periodRange(key, now = new Date()) {
       return { from: ymd(new Date(y, m - 2, 1)), to: today };
     case 'year':
       return { from: `${y}-01-01`, to: today };
+    case 'today':
+      return { from: today, to: today };
     case '12m':
       return { from: ymd(new Date(y, m - 11, 1)), to: today };
     default:

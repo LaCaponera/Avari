@@ -1,7 +1,9 @@
 // One garment: status, Instagram, sale. Ids from the URL (deep links
 // included) are validated before any request is made.
+import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useState } from 'react';
 import { api } from '../lib/api';
+import { haptics } from '../lib/haptics';
 import { copyCaption, shareToInstagram } from '../lib/instagramShare';
 import { useSummary } from '../lib/summary';
 import { isValidItemId } from './itemId';
@@ -47,8 +49,58 @@ export function useItemViewModel(id) {
     }
   }
 
+  const maxPhotos = summary?.maxPhotos || 6;
+  const photos = item?.photos?.length ? item.photos : item ? [{ id: null, ...item.photo }] : [];
+
+  // Uploads one by one: a dropped signal halfway keeps the ones already sent.
+  async function uploadPhotos(list) {
+    let item_ = null;
+    for (const p of list) {
+      const data = new FormData();
+      data.append('photo', { uri: p.uri, name: 'prenda.jpg', type: p.mimeType || 'image/jpeg' });
+      if (p.label) data.append('label', p.label);
+      item_ = (await api.addPhoto(item.id, data)).item;
+      resource.patch(() => item_);
+    }
+    haptics.success();
+    return { item: item_ };
+  }
+
   return {
     ...resource,
+    photos,
+    maxPhotos,
+    roomForPhotos: Math.max(maxPhotos - photos.length, 0),
+    conditions: summary?.conditions || [],
+    addShots: (shots) => online_('photos', () => uploadPhotos(shots)),
+    // Returns 'denied' when the gallery permission is off.
+    addFromLibrary: async () => {
+      const room = Math.max(maxPhotos - photos.length, 0);
+      if (!room) return 'full';
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return 'denied';
+      const r = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.7,
+        allowsMultipleSelection: room > 1,
+        selectionLimit: room,
+        orderedSelection: true,
+        exif: false,
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      });
+      if (r.canceled || !r.assets?.length) return 'cancelled';
+      await online_('photos', () => uploadPhotos(r.assets.map((a) => ({ uri: a.uri, mimeType: a.mimeType }))));
+      return 'ok';
+    },
+    removePhoto: (photoId) => online_('photos', () => api.removePhoto(item.id, photoId)),
+    makeCover: (photoId) => online_('photos', () => api.setCover(item.id, photoId)),
+    setCondition: (condition) =>
+      run('condition', 'updateCondition', { itemId: item.id, condition }, `Estado de ${item.ref}`, (i) => ({
+        ...i,
+        condition: condition || null,
+        conditionLabel: (summary?.conditions || []).find((c) => c.key === condition)?.label || null,
+        queued: true,
+      })),
     valid,
     item,
     busy,

@@ -23,6 +23,7 @@ dev). `mobile/` **3 moderate**, all in Expo's build tooling: see RFC 0108.
 | [0103](0103-expo-crypto.md) | `expo-crypto` 58.0 | Mobile | Accepted |
 | [0104](0104-netinfo.md) | `@react-native-community/netinfo` 12.0.1 | Mobile | Accepted |
 | [0105](0105-existing-expo-modules.md) | `expo-secure-store`, `expo-image-picker`, `expo-file-system`, `expo-sharing`, `expo-clipboard` | Mobile | Accepted (retroactive) |
+| [0109](0109-camera-haptics-fonts-splash.md) | `expo-camera`, `expo-haptics`, `expo-font`, `expo-splash-screen` | Mobile | Accepted |
 | [0108](0108-mobile-audit-exception.md) | `minimatch` via `@expo/fingerprint` | Mobile tooling | Risk accepted |
 
 Template: copy any RFC, keep the headings.

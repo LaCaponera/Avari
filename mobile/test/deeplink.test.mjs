@@ -10,6 +10,7 @@ test('known screens pass, with their parameters checked', () => {
     ['avari://orders', '/orders'],
     ['/new', '/new'],
     ['avari://', '/'],
+    ['avari://inventory', '/inventory'],
     ['avari://finance', '/finance'],
     ['avari://purchase/7', '/purchase/7'],
     ['avari://expense/new?amount=99999', '/expense/new'],
@@ -17,7 +18,7 @@ test('known screens pass, with their parameters checked', () => {
     assert.equal(redirectSystemPath({ path: input, initial: true }), out, input);
 });
 
-test('anything else opens the inventory', () => {
+test('anything else opens the Hoy screen', () => {
   for (const bad of [
     'avari://item/0',
     'avari://item/abc',
@@ -26,6 +27,7 @@ test('anything else opens the inventory', () => {
     'avari://admin/delete-all',
     'avari://purchase/7/delete',
     'avari://purchase/abc',
+    'avari://inventory/1',
     'https://evil.example/item/12',
     'avari://item/99999999999999999',
     'javascript:alert(1)',

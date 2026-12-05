@@ -1,9 +1,12 @@
-// "Nueva prenda". View only: the photo (camera), validation, publishing and
-// the offline queue live in useNewItemViewModel.
+// "Nueva prenda". View only: photos, validation, publishing and the offline
+// queue live in useNewItemViewModel; the camera is GuidedCamera.
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { GuidedCamera } from '../../components/GuidedCamera';
 import { Button, Chip } from '../../components/ui';
-import { colors } from '../../lib/theme';
+import { colors, type } from '../../lib/theme';
 import { GARMENTS, SIZES, useNewItemViewModel } from '../../viewmodels/useNewItemViewModel';
 
 export default function NewItemScreen() {
@@ -11,11 +14,20 @@ export default function NewItemScreen() {
   const vm = useNewItemViewModel();
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
+  const [camera, setCamera] = useState(false);
 
-  async function pick(source) {
-    if ((await vm.pickPhoto(source)) === 'denied') {
-      Alert.alert('Permiso necesario', 'Activá el acceso en Ajustes para agregar la foto de la prenda.');
-    }
+  async function pickLibrary() {
+    const r = await vm.pickFromLibrary();
+    if (r === 'denied') Alert.alert('Permiso necesario', 'Activá el acceso a Fotos en Ajustes para elegir fotos de la galería.');
+    if (r === 'full') Alert.alert('Ya tenés todas', `Cada prenda lleva hasta ${vm.maxPhotos} fotos.`);
+  }
+
+  function photoMenu(i) {
+    Alert.alert(`Foto ${i + 1}`, i === 0 ? 'Es la portada: la que se ve en el catálogo.' : undefined, [
+      ...(i > 0 ? [{ text: 'Usar de portada', onPress: () => vm.makeCover(i) }] : []),
+      { text: 'Quitar', style: 'destructive', onPress: () => vm.removePhoto(i) },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
   }
 
   async function publish() {
@@ -41,18 +53,59 @@ export default function NewItemScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <ScrollView contentContainerStyle={[styles.content, { maxWidth: 720, width: '100%', alignSelf: 'center' }]} keyboardShouldPersistTaps="handled">
         {!vm.online && <Text style={styles.offline}>Sin conexión: podés cargar la prenda igual y se publicará al volver la señal.</Text>}
-        {vm.photo ? (
-          <Pressable onPress={() => pick('camera')} accessibilityLabel="Cambiar foto">
-            <Image source={{ uri: vm.photo.uri }} style={[styles.preview, photoSize]} />
-            <Text style={styles.previewHint}>Se recorta a 4:5 para la web e Instagram · Tocá para cambiarla</Text>
+        {vm.canRepeat && (
+          <Pressable style={styles.repeat} onPress={vm.repeatLast} accessibilityRole="button" accessibilityHint="Copia categoría, prenda, marca, talla, precio, estado y costo de la anterior">
+            <Ionicons name="copy-outline" size={18} color={colors.brand} />
+            <Text style={styles.repeatText}>Repetir datos de la última prenda</Text>
           </Pressable>
+        )}
+        {vm.photos.length ? (
+          <>
+            <Pressable onPress={() => photoMenu(0)} accessibilityLabel="Portada. Tocá para opciones">
+              <Image source={{ uri: vm.photos[0].uri }} style={[styles.preview, photoSize]} />
+              <Text style={styles.coverTag}>Portada</Text>
+            </Pressable>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+              {vm.photos.map((p, i) => (
+                <Pressable key={p.uri} onPress={() => photoMenu(i)} accessibilityLabel={`Foto ${i + 1}${p.label ? `, ${p.label}` : ''}. Tocá para opciones`}>
+                  <Image source={{ uri: p.uri }} style={[styles.thumb, i === 0 && styles.thumbCover]} />
+                  {p.label && <Text style={styles.thumbLabel}>{p.label}</Text>}
+                </Pressable>
+              ))}
+              {vm.photos.length < vm.maxPhotos && (
+                <>
+                  <Pressable style={styles.addThumb} onPress={() => setCamera(true)} accessibilityRole="button" accessibilityLabel="Agregar con la cámara">
+                    <Ionicons name="camera-outline" size={22} color={colors.ink} />
+                  </Pressable>
+                  <Pressable style={styles.addThumb} onPress={pickLibrary} accessibilityRole="button" accessibilityLabel="Agregar de la galería">
+                    <Ionicons name="images-outline" size={22} color={colors.ink} />
+                  </Pressable>
+                </>
+              )}
+            </ScrollView>
+            <Text style={styles.previewHint}>
+              {vm.photos.length}/{vm.maxPhotos} fotos · se recortan a 4:5 para la web e Instagram
+            </Text>
+          </>
         ) : (
           <View style={[styles.photoBox, photoSize, err('photo')]}>
-            <Button title="Tomar foto" onPress={() => pick('camera')} />
-            <Button title="Elegir de la galería" variant="secondary" onPress={() => pick('library')} />
+            <Ionicons name="shirt-outline" size={40} color={colors.muted} style={{ alignSelf: 'center' }} />
+            <Text style={styles.photoBoxTitle}>Frente, espalda y etiqueta</Text>
+            <Text style={styles.photoBoxText}>La cámara te guía foto por foto con el mismo encuadre de la web.</Text>
+            <Button title="Abrir cámara guiada" icon="camera" onPress={() => setCamera(true)} />
+            <Button title="Elegir de la galería" icon="images-outline" variant="secondary" onPress={pickLibrary} />
           </View>
         )}
-        {vm.photo && <Button title="Elegir otra de la galería" variant="secondary" onPress={() => pick('library')} style={{ marginTop: 8 }} />}
+        <GuidedCamera
+          visible={camera}
+          max={vm.maxPhotos - vm.photos.length}
+          startWith={Math.min(vm.photos.length, 3)}
+          onClose={() => setCamera(false)}
+          onDone={(shots) => {
+            setCamera(false);
+            vm.addPhotos(shots);
+          }}
+        />
 
         <Text style={styles.label}>Categoría</Text>
         <View style={[styles.chips, err('category')]}>
@@ -87,6 +140,13 @@ export default function NewItemScreen() {
             <Text style={styles.label}>Color</Text>
             <TextInput style={styles.input} placeholder="Azul" value={form.color} onChangeText={set('color')} maxLength={30} />
           </View>
+        </View>
+
+        <Text style={styles.label}>Estado</Text>
+        <View style={styles.chips}>
+          {vm.conditions.map((c) => (
+            <Chip key={c.key} label={c.label} selected={form.condition === c.key} onPress={() => set('condition')(form.condition === c.key ? '' : c.key)} />
+          ))}
         </View>
 
         <Text style={styles.label}>Precio (C$)</Text>
@@ -126,7 +186,7 @@ export default function NewItemScreen() {
         {vm.costMode === 'bale' && <Text style={styles.footnote}>La paca queda elegida para las próximas prendas.</Text>}
 
         <Text style={styles.label}>Detalles (opcional)</Text>
-        <TextInput style={[styles.input, { minHeight: 70 }]} placeholder="Ej.: como nueva, tela suave" value={form.notes} onChangeText={set('notes')} multiline maxLength={500} />
+        <TextInput style={[styles.input, { minHeight: 70 }]} placeholder="Ej.: tela suave, corte recto" value={form.notes} onChangeText={set('notes')} multiline maxLength={500} />
 
         {vm.igAvailable && (
           <View style={styles.switchRow}>
@@ -159,17 +219,27 @@ const styles = StyleSheet.create({
   photoBox: {
     aspectRatio: 4 / 5,
     borderRadius: 16,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: colors.line,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.paper2,
     justifyContent: 'center',
     padding: 24,
     gap: 12,
   },
-  preview: { width: '100%', aspectRatio: 4 / 5, borderRadius: 16, backgroundColor: colors.line },
-  previewHint: { color: colors.muted, textAlign: 'center', fontSize: 12, marginTop: 6 },
-  label: { fontWeight: '600', color: colors.ink, marginTop: 16, marginBottom: 8, fontSize: 15 },
+  photoBoxTitle: { ...type.title, textAlign: 'center' },
+  photoBoxText: { color: colors.muted, textAlign: 'center', fontSize: 15, lineHeight: 21, marginBottom: 8 },
+  preview: { width: '100%', aspectRatio: 4 / 5, borderRadius: 16, backgroundColor: colors.paper2 },
+  coverTag: { position: 'absolute', top: 12, left: 12, backgroundColor: colors.brand, color: colors.brandInk, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, fontWeight: '700', overflow: 'hidden' },
+  strip: { gap: 8, paddingVertical: 10 },
+  thumb: { width: 60, height: 75, borderRadius: 8, backgroundColor: colors.paper2 },
+  thumbCover: { borderWidth: 2, borderColor: colors.ink },
+  thumbLabel: { fontSize: 11, color: colors.muted, textAlign: 'center', marginTop: 2 },
+  addThumb: { width: 60, height: 75, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
+  previewHint: { color: colors.muted, textAlign: 'center', fontSize: 12 },
+  repeat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  repeatText: { color: colors.brand, fontWeight: '600', fontSize: 15 },
+  label: { ...type.label, marginTop: 20, marginBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 10 },
   input: {
     backgroundColor: colors.surface,
@@ -180,7 +250,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.ink,
   },
-  price: { fontSize: 22, fontWeight: '700', color: colors.accent },
+  price: { fontSize: 24, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', gap: 12 },
   half: { flex: 1 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 },

@@ -75,7 +75,7 @@ cd mobile && npm test                                   # 29 tests
 |---|---|---|---|
 | State machine: Loading / Success / Error / Offline | Transition table, impossible events ignored, data kept on failure | `mobile/src/viewmodels/remoteState.js`; 6 tests | ✅ |
 | MVVM decoupling | Views (`src/app`) → ViewModel hooks (`src/viewmodels`) → data (`src/data`, `lib/api.js`) | `mobile/test/architecture.test.mjs` forbids network code in views | ✅ |
-| Navigation graph | Expo Router: login → tabs (Inventario, Nueva prenda, Finanzas, Pedidos) → item/[id], purchase/[id], modals purchase/new and expense/new, finance/missing; auth gate; not-found | `mobile/src/app/` | ✅ |
+| Navigation graph | Expo Router: login → tabs (Hoy, Inventario, Nueva prenda, Finanzas, Pedidos) → item/[id], purchase/[id], modals purchase/new and expense/new, finance/missing; auth gate; not-found | `mobile/src/app/` | ✅ |
 
 ### B2. Offline sync & memory safety — 20 %
 | Requirement | How | Evidence | |
@@ -93,14 +93,14 @@ cd mobile && npm test                                   # 29 tests
 | Zero embedded secrets; proxy routing | Only `EXPO_PUBLIC_API_URL` in the bundle; Instagram/photo storage/DB through the API | bundle scan (CI job); architecture test | ✅ |
 | Safe deep-link handling | `+native-intent.js` allowlist + ViewModel id validation + auth gate | `mobile/test/deeplink.test.mjs` | ✅ |
 | Documented prevention of reverse engineering & local data theft | Threat table, residual risks | `docs/security/MOBILE.md` | ✅ |
-| Hardware API (§2) | Camera (expo-image-picker), permission at use, no mic, no EXIF/GPS | `useNewItemViewModel.js`, RFC 0105 | ✅ |
-| Dependency RFCs with OS permission scope (§5) | 0101–0105, 0108 | `docs/rfcs/` | ✅ |
+| Hardware API (§2) | Guided camera (expo-camera): 4:5 frame, front → back → label sequence, permission at use, no mic, no EXIF/GPS; gallery via expo-image-picker; haptics | `components/GuidedCamera.js`, `useNewItemViewModel.js`, RFC 0105 + 0109 | ✅ |
+| Dependency RFCs with OS permission scope (§5) | 0101–0105, 0108, 0109 | `docs/rfcs/` | ✅ |
 | Mobile CLAUDE.md constitution (§3) | 4 mandated rules + deep links, RFCs | `mobile/CLAUDE.md` | ✅ |
 
 ### B4. Functional community mobile solution — 20 %
 | Requirement | How | Evidence | |
 |---|---|---|---|
-| Solves the community need | The store owner publishes a garment in one step, manages reservations and sales, sees profit per month and per bale, puts garments on offer, and keeps working without signal | screens + `README.md` demo script | ✅ |
+| Solves the community need | The store owner publishes a garment in one step, manages reservations and sales, sees profit per month and per bale, puts garments on offer (one by one or in bulk), shows what needs attention today, and keeps working without signal | screens + `README.md` demo script | ✅ |
 | Polished app on emulator/device | Expo Go on iPhone/Android | run after `npm install` in `mobile/` | 🟡 |
 
 ### B5. Live defense & offline drop demo — 10 %

@@ -1,10 +1,11 @@
 // Deep-link guard. Every link that opens the app (avari://…, a tapped
 // notification, another app) passes through here BEFORE any screen loads.
 // Only known screens with well-formed parameters get through; everything
-// else opens the inventory. Query strings are dropped: no screen reads them,
+// else opens "Hoy". Query strings are dropped: no screen reads them,
 // so nothing from outside can inject parameters.
 const ALLOWED = [
   /^\/?$/,
+  /^\/inventory\/?$/,
   /^\/orders\/?$/,
   /^\/new\/?$/,
   /^\/login\/?$/,

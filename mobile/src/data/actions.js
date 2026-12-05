@@ -18,16 +18,22 @@ export const executors = {
   updatePurchase: ({ purchaseId, fields }) => api.updatePurchase(purchaseId, fields),
   createExpense: ({ fields }) => api.createExpense(fields),
   deleteExpense: ({ expenseId }) => api.deleteExpense(expenseId),
-  createItem: async ({ fields, photoPath, mimeType, clientRequestId }) => {
+  // Older outbox entries (before the gallery) carry one photoPath.
+  createItem: async ({ fields, photos, photoPath, mimeType, clientRequestId }) => {
+    const list = photos?.length ? photos : [{ path: photoPath, mimeType, label: null }];
+    const [cover, ...extras] = list;
     const data = new FormData();
-    data.append('photo', { uri: photoPath, name: 'prenda.jpg', type: mimeType || 'image/jpeg' });
+    data.append('photo', { uri: cover.path, name: 'prenda.jpg', type: cover.mimeType || 'image/jpeg' });
+    extras.forEach((p, i) => data.append('photos', { uri: p.path, name: `prenda-${i + 2}.jpg`, type: p.mimeType || 'image/jpeg' }));
+    if (extras.length) data.append('photoLabels', extras.map((p) => p.label || '').join(','));
     Object.entries(fields).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && data.append(k, String(v)));
     data.append('clientRequestId', clientRequestId);
     data.append('publishInstagram', 'false'); // never auto-post hours later without the owner watching
     const result = await api.createItem(data);
-    deleteQueuedPhoto(photoPath);
+    list.forEach((p) => deleteQueuedPhoto(p.path));
     return result;
   },
+  updateCondition: ({ itemId, condition }) => api.updateItem(itemId, { condition: condition || '' }),
 };
 
 export function execute(action) {

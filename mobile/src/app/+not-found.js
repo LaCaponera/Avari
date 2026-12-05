@@ -8,7 +8,7 @@ export default function NotFound() {
   return (
     <View style={styles.center}>
       <Text style={styles.text}>Esta pantalla no existe.</Text>
-      <Button title="Ir al inventario" variant="secondary" onPress={() => router.replace('/')} />
+      <Button title="Ir al inventario" variant="secondary" onPress={() => router.replace('/inventory')} />
     </View>
   );
 }

@@ -69,6 +69,10 @@ export const api = {
   createItem: (formData) => request('/admin/items', { method: 'POST', formData, timeoutMs: 120000 }),
   updateItem: (id, fields) => request(`/admin/items/${id}`, { method: 'PATCH', json: fields }),
   deleteItem: (id) => request(`/admin/items/${id}`, { method: 'DELETE' }),
+  // Gallery (up to 6 photos; the first is the cover).
+  addPhoto: (id, formData) => request(`/admin/items/${id}/photos`, { method: 'POST', formData, timeoutMs: 90000 }),
+  removePhoto: (id, photoId) => request(`/admin/items/${id}/photos/${encodeURIComponent(photoId)}`, { method: 'DELETE' }),
+  setCover: (id, photoId) => request(`/admin/items/${id}/photos/${encodeURIComponent(photoId)}/cover`, { method: 'POST' }),
   sell: (id, channel, finalPriceCordobas) => request(`/admin/items/${id}/sell`, { method: 'POST', json: { channel, finalPriceCordobas } }),
   markAvailable: (id) => request(`/admin/items/${id}/available`, { method: 'POST' }),
   publishInstagram: (id) => request(`/admin/items/${id}/instagram`, { method: 'POST', timeoutMs: 90000 }),

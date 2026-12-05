@@ -1,8 +1,9 @@
 // Reservations from the website. View only: useOrdersViewModel does the work.
 // A reservation is NOT a payment: confirm only after checking the money.
-import { Alert, FlatList, Image, Linking, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, FlatList, Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { usePrompt } from '../../components/PromptModal';
 import { ago, QueuedTag, StateBanner } from '../../components/status';
+import { SlideToConfirm } from '../../components/SlideToConfirm';
 import { Button, Chip, Empty } from '../../components/ui';
 import { colors } from '../../lib/theme';
 import { useOrdersViewModel } from '../../viewmodels/useOrdersViewModel';
@@ -14,6 +15,27 @@ export default function OrdersScreen() {
   const prompt = usePrompt();
   const { width } = useWindowDimensions();
   const columns = width >= 700 ? 2 : 1;
+
+  // Confirming moves money: a swipe (no accidental taps), then the amount.
+  async function confirmPaid(order) {
+    try {
+      const paid = await prompt.ask({
+        title: '¿Cuánto recibiste?',
+        message:
+          order.paymentMethod === 'transfer'
+            ? `Confirmá solo si ya viste el depósito en tu cuenta. Precio apartado: ${order.priceLabel}.`
+            : `Precio apartado: ${order.priceLabel}. ${order.itemRef} quedará como vendida.`,
+        initial: order.priceCordobas,
+        confirm: 'Confirmar',
+      });
+      if (paid === null) return;
+      const { queued } = await vm.confirm(order, paid);
+      if (queued) Alert.alert('Guardado sin conexión', 'Se enviará solo cuando vuelva la señal.');
+    } catch (e) {
+      Alert.alert('No se pudo completar', e.message);
+      vm.reload();
+    }
+  }
 
   function ask(order, action) {
     const confirm = action === 'confirm';
@@ -48,12 +70,12 @@ export default function OrdersScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.filters}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.filters}>
         {vm.filters.map((f) => (
           <Chip key={f.key} label={f.label} selected={f.selected} onPress={() => vm.setFilter(f.key)} />
         ))}
-      </View>
-      <StateBanner state={vm} onRetry={vm.reload} />
+      </ScrollView>
+      <StateBanner state={vm} onRetry={vm.reload} skeleton={3} />
       <FlatList
         key={columns}
         numColumns={columns}
@@ -61,7 +83,14 @@ export default function OrdersScreen() {
         keyExtractor={(o) => String(o.id)}
         refreshControl={<RefreshControl refreshing={vm.refreshing} onRefresh={vm.refresh} />}
         contentContainerStyle={{ paddingBottom: 24, paddingTop: 4 }}
-        ListEmptyComponent={vm.orders && <Empty text={vm.filter === 'pending' ? 'No hay apartados pendientes.' : 'Nada por aquí todavía.'} />}
+        ListEmptyComponent={
+          vm.orders &&
+          (vm.filter === 'pending' ? (
+            <Empty icon="checkmark-done-outline" title="Todo al día" text="No hay apartados esperando. Cuando alguien aparte desde la web, te aparece aquí." />
+          ) : (
+            <Empty icon="file-tray-outline" text="Nada por aquí todavía." />
+          ))
+        }
         renderItem={({ item: order }) => (
           <View style={[styles.card, columns > 1 && styles.half]}>
             <View style={styles.top}>
@@ -90,8 +119,8 @@ export default function OrdersScreen() {
 
             {order.status === 'pending' && !order.queued && (
               <View style={styles.actions}>
-                <Button title="Liberar" variant="danger" onPress={() => ask(order, 'cancel')} disabled={vm.busyId === order.id} style={{ flex: 1 }} />
-                <Button title="Confirmar pago" onPress={() => ask(order, 'confirm')} loading={vm.busyId === order.id} style={{ flex: 2 }} />
+                <SlideToConfirm label="Deslizá: ya me pagó" onConfirm={() => confirmPaid(order)} disabled={vm.busyId === order.id} />
+                <Button title="Liberar" variant="danger" onPress={() => ask(order, 'cancel')} disabled={vm.busyId === order.id} />
               </View>
             )}
           </View>
@@ -103,7 +132,7 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  filters: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingTop: 12 },
+  filters: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
   card: {
     backgroundColor: colors.surface,
     marginHorizontal: 12,
@@ -119,10 +148,10 @@ const styles = StyleSheet.create({
   photo: { width: 64, aspectRatio: 4 / 5, borderRadius: 8, backgroundColor: colors.line },
   title: { fontSize: 16, fontWeight: '600', color: colors.ink },
   meta: { color: colors.muted, fontSize: 13 },
-  price: { color: colors.accent, fontWeight: '700' },
+  price: { color: colors.ink, fontWeight: '700', fontVariant: ['tabular-nums'] },
   customer: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 2 },
   customerName: { fontWeight: '600', fontSize: 15 },
   link: { color: colors.whatsapp, fontWeight: '600' },
   note: { color: colors.ink, fontStyle: 'italic' },
-  actions: { flexDirection: 'row', gap: 10 },
+  actions: { gap: 10 },
 });

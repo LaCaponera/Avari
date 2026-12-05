@@ -6,7 +6,7 @@ import { BarList, MonthBars, Progress } from '../../components/charts';
 import { StateBanner } from '../../components/status';
 import { Button, Chip } from '../../components/ui';
 import { cordobas, dayLabel, percent } from '../../lib/money';
-import { CHANNEL_LABELS, colors } from '../../lib/theme';
+import { CHANNEL_LABELS, colors, fonts } from '../../lib/theme';
 import { useFinanceViewModel } from '../../viewmodels/useFinanceViewModel';
 
 function Kpi({ label, value, hint, tone }) {
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   column: { flex: 1 },
   section: { backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 14, marginTop: 12, gap: 10 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  sectionTitle: { fontFamily: fonts.serif, fontSize: 21, color: colors.ink },
   smallBtn: { minHeight: 38, paddingHorizontal: 12 },
   bale: { gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.line },
   baleHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },

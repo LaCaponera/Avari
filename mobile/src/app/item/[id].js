@@ -2,13 +2,15 @@
 // included), loads with the offline cache, and runs every action.
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GuidedCamera } from '../../components/GuidedCamera';
 import { usePrompt } from '../../components/PromptModal';
 import { QueuedTag, StateBanner } from '../../components/status';
-import { Button, Chip, StatusBadge } from '../../components/ui';
+import { Button, Chip, Skeleton, StatusBadge } from '../../components/ui';
 import { WEB_URL } from '../../lib/config';
 import { cordobas, dayLabel, discounted, localDayOf, offerEndDay, percent } from '../../lib/money';
-import { CHANNEL_LABELS, colors, SALE_CHANNELS } from '../../lib/theme';
+import { CHANNEL_LABELS, colors, SALE_CHANNELS, type } from '../../lib/theme';
 import { useItemViewModel } from '../../viewmodels/useItemViewModel';
 import { usePurchasesViewModel } from '../../viewmodels/usePurchasesViewModel';
 
@@ -28,13 +30,15 @@ export default function ItemScreen() {
   const prompt = usePrompt();
   const { purchases } = usePurchasesViewModel();
   const [offerDays, setOfferDays] = useState(7); // transient choice on this screen
+  const [camera, setCamera] = useState(false);
+  const [shown, setShown] = useState(0); // photo on display
   const item = vm.item;
 
   if (!vm.valid) {
     return (
       <View style={styles.center}>
         <Text style={styles.error}>Este enlace no corresponde a ninguna prenda.</Text>
-        <Button title="Ir al inventario" onPress={() => router.replace('/')} variant="secondary" />
+        <Button title="Ir al inventario" onPress={() => router.replace('/inventory')} variant="secondary" />
       </View>
     );
   }
@@ -42,6 +46,13 @@ export default function ItemScreen() {
     return (
       <View style={{ flex: 1 }}>
         <StateBanner state={vm} onRetry={vm.reload} />
+        {vm.status !== 'error' && vm.status !== 'offline' && (
+          <View style={{ padding: 16, gap: 12 }}>
+            <Skeleton style={{ width: '100%', aspectRatio: 4 / 5, borderRadius: 16 }} />
+            <Skeleton style={{ height: 28, width: '70%' }} />
+            <Skeleton style={{ height: 18, width: '40%' }} />
+          </View>
+        )}
       </View>
     );
   }
@@ -142,6 +153,35 @@ export default function ItemScreen() {
     ]);
   }
 
+  // ---- photos
+  const current = vm.photos[Math.min(shown, vm.photos.length - 1)] || vm.photos[0];
+  function photoMenu(p, i) {
+    if (!p.id) return; // garment from before the gallery: only the cover, nothing to manage
+    Alert.alert(i === 0 ? 'Portada' : `Foto ${i + 1}`, vm.online ? undefined : 'Necesitás conexión para cambiar las fotos.', [
+      ...(i > 0 ? [{ text: 'Usar de portada', onPress: () => act(() => vm.makeCover(p.id)).then(() => setShown(0)) }] : []),
+      ...(vm.photos.length > 1
+        ? [{ text: 'Quitar foto', style: 'destructive', onPress: () => act(() => vm.removePhoto(p.id)).then(() => setShown(0)) }]
+        : []),
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  }
+  async function addFromLibrary() {
+    try {
+      const r = await vm.addFromLibrary();
+      if (r === 'denied') Alert.alert('Permiso necesario', 'Activá el acceso a Fotos en Ajustes.');
+    } catch (e) {
+      Alert.alert('No se pudo subir', e.message);
+    }
+  }
+  function addPhoto() {
+    if (!vm.online) return Alert.alert('Sin conexión', 'Necesitás conexión para agregar fotos a una prenda ya publicada.');
+    Alert.alert('Agregar foto', `Podés agregar ${vm.roomForPhotos} más.`, [
+      { text: 'Cámara guiada', onPress: () => setCamera(true) },
+      { text: 'Galería', onPress: addFromLibrary },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  }
+
   async function assistedShare() {
     try {
       await vm.shareToInstagram();
@@ -169,7 +209,38 @@ export default function ItemScreen() {
         </View>
       )}
 
-      <Image source={{ uri: item.photo.large }} style={[styles.photo, photoStyle]} />
+      <Pressable onLongPress={() => photoMenu(current, vm.photos.indexOf(current))} accessibilityHint="Mantené presionado para opciones">
+        <Image source={{ uri: current?.large || item.photo.large }} style={[styles.photo, photoStyle]} />
+        {vm.busy === 'photos' && <View style={styles.photoBusy}><Text style={styles.photoBusyText}>Subiendo…</Text></View>}
+      </Pressable>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        {vm.photos.map((p, i) => (
+          <Pressable
+            key={p.id || 'cover'}
+            onPress={() => setShown(i)}
+            onLongPress={() => photoMenu(p, i)}
+            accessibilityLabel={`${i === 0 ? 'Portada' : `Foto ${i + 1}`}${p.labelText ? `, ${p.labelText}` : ''}. Mantené presionado para opciones`}
+          >
+            <Image source={{ uri: p.card }} style={[styles.thumb, p === current && styles.thumbOn]} />
+          </Pressable>
+        ))}
+        {vm.roomForPhotos > 0 && item.status !== 'sold' && (
+          <Pressable style={styles.addThumb} onPress={addPhoto} accessibilityRole="button" accessibilityLabel="Agregar foto">
+            <Ionicons name="add" size={26} color={colors.ink} />
+          </Pressable>
+        )}
+      </ScrollView>
+      <Text style={styles.help}>Tocá una miniatura para verla · mantené presionado para portada o quitar.</Text>
+      <GuidedCamera
+        visible={camera}
+        max={vm.roomForPhotos}
+        startWith={Math.min(vm.photos.length, 3)}
+        onClose={() => setCamera(false)}
+        onDone={(shots) => {
+          setCamera(false);
+          act(() => vm.addShots(shots));
+        }}
+      />
 
       <View style={styles.header}>
         <StatusBadge status={item.status} />
@@ -188,6 +259,14 @@ export default function ItemScreen() {
             En oferta −{Math.round((1 - offer.priceCordobas / item.listPriceCordobas) * 100)}%{offer.endsAt ? ` hasta el ${dayLabel(localDayOf(offer.endsAt))}` : ''}
           </Text>
         )}
+        {item.status !== 'sold' && !item.queued && vm.conditions.length > 0 && (
+          <View style={[styles.chips, { marginTop: 8 }]}>
+            {vm.conditions.map((c) => (
+              <Chip key={c.key} label={c.label} selected={item.condition === c.key} onPress={() => act(() => vm.setCondition(item.condition === c.key ? '' : c.key))} />
+            ))}
+          </View>
+        )}
+        {item.status === 'sold' && item.conditionLabel && <Text style={styles.meta}>Estado: {item.conditionLabel}</Text>}
         {item.status === 'sold' && item.saleChannel && (
           <Text style={styles.meta}>Vendida por: {CHANNEL_LABELS[item.saleChannel]}</Text>
         )}
@@ -359,11 +438,17 @@ const styles = StyleSheet.create({
   banner: { backgroundColor: '#e3f1e8', borderRadius: 14, padding: 14, gap: 4 },
   bannerTitle: { fontWeight: '700', color: colors.available, fontSize: 16 },
   bannerText: { color: colors.ink },
-  photo: { width: '100%', aspectRatio: 4 / 5, borderRadius: 16, backgroundColor: colors.line },
+  photo: { width: '100%', aspectRatio: 4 / 5, borderRadius: 16, backgroundColor: colors.paper2 },
+  photoBusy: { position: 'absolute', bottom: 12, right: 12, backgroundColor: 'rgba(30,28,26,0.75)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  photoBusyText: { color: colors.paper, fontWeight: '600' },
+  strip: { gap: 8 },
+  thumb: { width: 56, height: 70, borderRadius: 8, backgroundColor: colors.paper2, opacity: 0.7 },
+  thumbOn: { opacity: 1, borderWidth: 2, borderColor: colors.ink },
+  addThumb: { width: 56, height: 70, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
   header: { gap: 4 },
-  title: { fontSize: 24, fontWeight: '600', color: colors.ink, marginTop: 6 },
+  title: { ...type.display, marginTop: 6 },
   meta: { color: colors.muted },
-  price: { fontSize: 22, fontWeight: '700', color: colors.accent },
+  price: { fontSize: 22, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
   section: {
     backgroundColor: colors.surface,
     borderRadius: 14,
@@ -372,7 +457,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
   },
-  sectionTitle: { fontWeight: '700', fontSize: 16, color: colors.ink },
+  sectionTitle: { ...type.label },
   ok: { color: colors.available, fontWeight: '600' },
   failBox: { backgroundColor: '#fdecea', borderRadius: 10, padding: 10, gap: 4 },
   failTitle: { color: colors.danger, fontWeight: '700' },

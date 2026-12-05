@@ -187,6 +187,8 @@ say it at the defense. Ordered from the big picture down.
 ### E7. Camera as the hardware API
 - The camera is the store's core workflow (photo → product page). The permission is requested
   at the moment of use; microphone disabled; GPS metadata not read.
+- Since 2026-12-05 it is our own guided camera (`expo-camera`, RFC 0109): a 4:5 frame and the
+  sequence front → back → label. The gallery picker (`expo-image-picker`) stays for existing photos.
 
 ---
 
@@ -273,3 +275,50 @@ say it at the defense. Ordered from the big picture down.
   never reaches the website; a failed upload deletes what it already wrote.
 - **CSP:** images are allowed only from `'self'` and the bucket's origin, read from configuration.
 - **Say it:** *"We moved the image work into our own API: the store depends only on a standard storage API, and every photo is checked and cleaned before it is published."*
+
+---
+
+## I. Photos, condition and owner app polish (2026-12-05)
+
+### I1. Up to 6 photos per garment, cover first
+- `item_photos` (migration 005) keeps the extra photos in order, each with an
+  optional label (front, back, label, detail, wear). The cover stays in
+  `items.photo_id`, so the catalog query doesn't change and older garments
+  keep working.
+- Removing the cover promotes the next photo. A garment can never be left
+  without a photo, and a gallery can't grow past 6 (409 from the API).
+- **Say it:** *"Buyers asked to see the back and the label: now every garment
+  has them, and the owner manages them from the phone."*
+
+### I2. Condition instead of measurements
+- A fixed 4-step scale (new with tag → good), validated by the API and shown
+  on the website as a scale under the price. Measurements in cm were left out
+  at the owner's request.
+
+### I3. Link previews rendered by the server
+- WhatsApp and Instagram don't run JavaScript. `api/src/web.js` writes the
+  title, price, condition and the 4:5 photo into each `/p/AV-…` page's Open
+  Graph tags, plus Product JSON-LD, all HTML-escaped (tested against XSS).
+
+### I4. Speed on a phone
+- Precompressed brotli files, a 1-year cache for hashed assets, and the 3D
+  scene and admin pages loaded on demand. Home LCP on a throttled phone went
+  from 3.6 s to 1.6 s (`docs/AUDIT.md`).
+
+### I5. Owner app: guided camera, "Hoy", swipe to confirm, bulk offers
+- **Guided camera** (`expo-camera`, RFC 0109): the same 4:5 frame as the
+  website and a fixed sequence (front → back → label), so every garment looks alike.
+- **"Hoy" is the first tab:** reservations to confirm (with the ones about to
+  expire flagged), today's sales and profit, and garments missing a cost.
+- **Swipe to confirm a payment:** confirming a reservation moves money, so
+  it takes a swipe instead of a tap that could happen by accident. Screen
+  readers get a normal button.
+- **Bulk offers:** long-press to select garments, then one offer for all.
+  Each garment's offer is its own outbox action, so a conflict affects only
+  that garment.
+- **"Repetir última":** copies category, garment, brand, size, price,
+  condition and cost from the previous garment, which suits bale uploads.
+  It is saved in the encrypted local store, like everything else on the phone.
+- **Brand:** AVARI red, the Gambetta serif for titles, skeletons instead of
+  spinners, empty states that say what to do next, and haptics on the
+  actions that change data.
