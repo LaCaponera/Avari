@@ -102,7 +102,7 @@ describe('API1 Broken Object Level Authorization (BOLA / IDOR)', () => {
       if (!path.startsWith('/api/admin/') || !path.includes('{id}')) continue;
       const resource = path.split('/')[3];
       assert.ok(victim[resource], `no victim row for /${resource}: add one so this route is really attacked`);
-      const url = path.replace('{id}', victim[resource]);
+      const url = path.replace('{id}', victim[resource]).replace('{photoId}', '1');
       for (const method of Object.keys(ops)) {
         const res = await h.admin(method, url, tokenB).send({ channel: 'other', priceCordobas: 1 });
         assert.equal(res.status, 404, `${method.toUpperCase()} ${path} answered ${res.status} to another store`);

@@ -30,6 +30,28 @@ function publicOffer(item) {
   };
 }
 
+export const CONDITION_LABELS = {
+  nueva_etiqueta: 'Nueva con etiqueta',
+  como_nueva: 'Como nueva',
+  muy_buena: 'Muy buena',
+  buena: 'Buena',
+};
+
+const LABEL_NAMES = { frente: 'Frente', espalda: 'Espalda', etiqueta: 'Etiqueta', detalle: 'Detalle', uso: 'Detalle de uso' };
+
+// Cover first, then the extra photos in order. Ids let the owner apps
+// remove a photo or make it the cover; they reveal nothing to customers.
+function gallery(item, origin) {
+  const cover = { id: String(item.photo.id), label: null, labelText: null, ...photoUrls(item.photo, origin) };
+  const extras = (item.extraPhotos || []).map((x) => ({
+    id: String(x.id),
+    label: x.label || null,
+    labelText: x.label ? LABEL_NAMES[x.label] : null,
+    ...photoUrls(x, origin),
+  }));
+  return [cover, ...extras];
+}
+
 export const currentPrice = (item) => (item.offer?.active ? item.offer.priceCordobas : item.priceCordobas);
 
 export function publicItem(item, origin) {
@@ -45,9 +67,12 @@ export function publicItem(item, origin) {
     priceCordobas: currentPrice(item),
     priceLabel: formatCordobas(currentPrice(item)),
     offer: publicOffer(item),
+    condition: item.condition ?? null,
+    conditionLabel: item.condition ? CONDITION_LABELS[item.condition] : null,
     notes: item.notes,
     status: item.status,
     photo: photoUrls(item.photo, origin),
+    photos: gallery(item, origin),
     whatsappUrl: whatsappLink(inquiryMessage(item)),
     createdAt: item.createdAt,
   };

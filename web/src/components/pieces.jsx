@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { navigateWithPhoto } from '../lib/transition.js'
 import { garmentKind, isSample } from '../lib/garments.js'
 
 // ---------------------------------------------------------------------------
@@ -162,6 +163,8 @@ export function Price({ item, className = 'piece-price' }) {
 export function PieceCard({ item, eager = false, featured = false, style, copy = false }) {
   const reserved = item.status === 'reserved'
   const sold = item.status === 'sold'
+  const navigate = useNavigate()
+  const to = `/p/${item.ref}`
   return (
     <li className={`piece${reserved ? ' piece-reserved' : ''}${sold ? ' piece-sold' : ''}${featured ? ' piece-featured' : ''}${item.offer ? ' piece-on-offer' : ''}`} style={style} aria-hidden={copy || undefined} inert={copy || undefined}>
       <div className="piece-tile">
@@ -179,12 +182,12 @@ export function PieceCard({ item, eager = false, featured = false, style, copy =
         {sold && <span className="piece-state">Vendida</span>}
       </div>
       <div className="piece-body">
-        <Link to={`/p/${item.ref}`} className="piece-link">
+        <Link to={to} className="piece-link" onClick={(e) => navigateWithPhoto(e, navigate, to)}>
           <span className="piece-brand">{item.brand || item.garment}</span>
           {item.offer && !sold && <span className="visually-hidden"> (en oferta, {item.offer.percentOff}% menos)</span>}
         </Link>
         <span className="piece-name">
-          {item.brand ? item.garment : 'Sin marca'} · Talla {item.size}
+          {item.brand ? item.garment : 'Sin marca'} · <span className="nowrap">Talla {item.size}</span>
         </span>
         <div className="piece-row">
           <Price item={item} />

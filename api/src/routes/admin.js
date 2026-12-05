@@ -17,7 +17,7 @@ import { defaultPeriod, loadFinance } from '../services/finance.js';
 import { cancelOrder, confirmOrder, markAvailableAgain, releaseExpired, sellDirectly } from '../services/inventory.js';
 import { markSharedManually, publishToInstagram } from '../services/instagram.js';
 import { activeDriver, discardPhoto, savePhoto } from '../services/photos.js';
-import { adminExpense, adminItem, adminOrder, adminPurchase, originOf } from '../services/presenters.js';
+import { adminExpense, adminItem, adminOrder, adminPurchase, CONDITION_LABELS, originOf } from '../services/presenters.js';
 import {
   ITEM_STATUS,
   ORDER_STATUS,
@@ -27,7 +27,9 @@ import {
   parseFinalPrice,
   parseItemFields,
   parseItemFinance,
+  parseId,
   parseOffer,
+  parsePhotoLabels,
   parsePeriod,
   parsePurchaseFields,
   parseSaleChannel,
@@ -78,7 +80,7 @@ async function assertOwnPurchase(storeId, purchaseId) {
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 20 },
+  limits: { fileSize: 15 * 1024 * 1024, files: 1 + Items.MAX_EXTRA_PHOTOS, fields: 30 },
   fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|heic|heif|webp)$/.test(file.mimetype)),
 });
 
@@ -96,6 +98,8 @@ adminRouter.get('/summary', async (req, res) => {
     instagramConfigured: instagramConfigured(),
     photoStorage: activeDriver(),
     categories: listCategories(),
+    conditions: Object.entries(CONDITION_LABELS).map(([key, label]) => ({ key, label })),
+    maxPhotos: Items.MAX_EXTRA_PHOTOS + 1,
   });
 });
 
@@ -114,7 +118,24 @@ adminRouter.get('/items/:id', async (req, res) => {
 
 // "Publicar": one photo + the data typed once. Creates the product page and,
 // if requested and configured, the Instagram post.
-adminRouter.post('/items', upload.single('photo'), async (req, res) => {
+const itemUpload = upload.fields([
+  { name: 'photo', maxCount: 1 },
+  { name: 'photos', maxCount: Items.MAX_EXTRA_PHOTOS },
+]);
+
+// Processes several photos; if one fails, the ones already stored are removed.
+async function saveAll(files) {
+  const saved = [];
+  try {
+    for (const f of files) saved.push(await savePhoto(f.buffer));
+  } catch (error) {
+    await Promise.all(saved.map(discardPhoto));
+    throw error;
+  }
+  return saved;
+}
+
+adminRouter.post('/items', itemUpload, async (req, res) => {
   const storeId = req.user.storeId;
   const body = req.body || {};
   const clientRequestId = typeof body.clientRequestId === 'string' && body.clientRequestId ? body.clientRequestId.slice(0, 64) : null;
@@ -127,14 +148,18 @@ adminRouter.post('/items', upload.single('photo'), async (req, res) => {
   const fields = parseItemFields(body);
   const costing = parseItemFinance({ costCordobas: body.costCordobas || undefined, purchaseId: body.purchaseId || undefined });
   await assertOwnPurchase(storeId, costing.purchaseId);
-  if (!req.file) throw new HttpError(400, 'Falta la foto de la prenda.', { fields: ['photo'] });
+  const cover = req.files?.photo?.[0];
+  if (!cover) throw new HttpError(400, 'Falta la foto de la prenda.', { fields: ['photo'] });
+  const extraFiles = req.files?.photos || [];
+  const labels = parsePhotoLabels(body.photoLabels);
 
-  const photo = await savePhoto(req.file.buffer);
+  const [photo, ...extraPhotos] = await saveAll([cover, ...extraFiles]);
+  const extras = extraPhotos.map((p, i) => ({ photo: p, label: labels[i] ?? null }));
   let item;
   try {
-    item = await Items.create(storeId, fields, photo, clientRequestId, config.store.refPrefix, costing);
+    item = await Items.create(storeId, fields, photo, clientRequestId, config.store.refPrefix, costing, extras);
   } catch (error) {
-    await discardPhoto(photo); // no garment, no files left behind
+    await Promise.all([photo, ...extraPhotos].map(discardPhoto)); // no garment, no files left behind
     // Two identical retries raced each other: return the winner.
     if (error.code === '23505' && clientRequestId) {
       const existing = await Items.findByClientRequestId(storeId, clientRequestId);
@@ -159,6 +184,50 @@ adminRouter.patch('/items/:id', async (req, res) => {
   }
   const item = await Items.update(req.user.storeId, req.item.id, fields);
   res.json({ item: adminItem(item, originOf(req)) });
+});
+
+// --- Gallery: add, remove, make cover -------------------------------------------
+
+adminRouter.post('/items/:id/photos', upload.single('photo'), async (req, res) => {
+  if (!req.file) throw new HttpError(400, 'Falta la foto.', { fields: ['photo'] });
+  if (req.item.extraPhotos.length >= Items.MAX_EXTRA_PHOTOS) {
+    throw new HttpError(409, `Cada prenda puede tener hasta ${Items.MAX_EXTRA_PHOTOS + 1} fotos.`);
+  }
+  const [label] = parsePhotoLabels(req.body?.label);
+  const photo = await savePhoto(req.file.buffer);
+  try {
+    const item = await Items.addPhoto(req.user.storeId, req.item, photo, label);
+    res.status(201).json({ item: adminItem(item, originOf(req)) });
+  } catch (error) {
+    await discardPhoto(photo);
+    if (error.code === 'GALLERY_FULL') throw new HttpError(409, `Cada prenda puede tener hasta ${Items.MAX_EXTRA_PHOTOS + 1} fotos.`);
+    throw error;
+  }
+});
+
+function galleryError(error) {
+  if (error.code === 'LAST_PHOTO') return new HttpError(409, 'Es la única foto de la prenda: subí otra antes de quitarla.');
+  if (error.code === 'NO_SUCH_PHOTO') return new HttpError(404, 'Foto no encontrada.');
+  return error;
+}
+
+adminRouter.delete('/items/:id/photos/:photoId', async (req, res) => {
+  try {
+    const { item, removed } = await Items.removePhoto(req.user.storeId, req.item, parseId(req.params.photoId));
+    await discardPhoto(removed);
+    res.json({ item: adminItem(item, originOf(req)) });
+  } catch (error) {
+    throw galleryError(error);
+  }
+});
+
+adminRouter.post('/items/:id/photos/:photoId/cover', async (req, res) => {
+  try {
+    const item = await Items.setCover(req.user.storeId, req.item, parseId(req.params.photoId));
+    res.json({ item: adminItem(item, originOf(req)) });
+  } catch (error) {
+    throw galleryError(error);
+  }
 });
 
 // Cost, bale and final price: owner-only numbers for the finance panel.

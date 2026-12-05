@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApi } from '../useApi.js'
@@ -6,13 +6,16 @@ import { campaign, drop as dropConfig } from '../content/home.js'
 import { formatDropDate, selectDrop } from '../content/selectDrop.js'
 import { isSample } from '../lib/garments.js'
 import { PieceCard, PieceSkeletons } from '../components/pieces.jsx'
-import HangerScene from '../components/HangerScene.jsx'
 import { WhatsAppIcon } from '../components/common.jsx'
 import { useReveal } from '../useReveal.js'
 import { useMarquee } from '../components/Marquee.jsx'
 import { Help, NextDrop, Proof } from '../components/HomeSections.jsx'
 import { sizeCounts } from '../lib/sizes.js'
 import { useTitle } from '../useTitle.js'
+
+// The 3D section (GSAP + three.js) is far below the first screen: its code
+// downloads after the page is usable, not before.
+const HangerScene = lazy(() => import('../components/HangerScene.jsx'))
 
 function Hero({ whatsappUrl }) {
   const { photo, credit } = campaign
@@ -341,7 +344,9 @@ export default function HomePage({ categories = [], config }) {
       <Drop data={dropData} loading={loading} error={error} reload={reload} />
       <Offers items={offers} />
       <Explore categories={categories} counts={counts} sizes={sizes} loading={loading} total={items.length} />
-      <HangerScene piece={dropData.pieces.find((p) => p.status === 'available')} cta={campaign.cta} whatsappUrl={config?.whatsappUrl} />
+      <Suspense fallback={<section className="scene" aria-hidden="true" />}>
+        <HangerScene piece={dropData.pieces.find((p) => p.status === 'available')} cta={campaign.cta} whatsappUrl={config?.whatsappUrl} />
+      </Suspense>
       <Proof brands={brands} sold={sold} />
       <Help />
       <NextDrop items={items} whatsappUrl={config?.whatsappUrl} instagramHandle={config?.instagramHandle} />

@@ -557,7 +557,7 @@
             "cookieAuth": []
           }
         ],
-        "summary": "Publish a garment (one photo). Idempotent with clientRequestId.",
+        "summary": "Publish a garment (cover + up to 5 extra photos). Idempotent with clientRequestId.",
         "requestBody": {
           "required": true,
           "content": {
@@ -572,7 +572,21 @@
                     "properties": {
                       "photo": {
                         "type": "string",
-                        "format": "binary"
+                        "format": "binary",
+                        "description": "Cover photo"
+                      },
+                      "photos": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "binary"
+                        },
+                        "maxItems": 5,
+                        "description": "Extra photos in order"
+                      },
+                      "photoLabels": {
+                        "type": "string",
+                        "description": "Comma-separated labels for the extra photos: frente, espalda, etiqueta, detalle, uso"
                       },
                       "clientRequestId": {
                         "type": "string",
@@ -822,6 +836,255 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/items/{id}/photos": {
+      "post": {
+        "operationId": "adminAddPhoto",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          }
+        ],
+        "summary": "Add a photo to the gallery",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "photo": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "label": {
+                    "type": "string",
+                    "enum": [
+                      "frente",
+                      "espalda",
+                      "etiqueta",
+                      "detalle",
+                      "uso"
+                    ]
+                  }
+                },
+                "required": [
+                  "photo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/AdminItem"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/items/{id}/photos/{photoId}": {
+      "delete": {
+        "operationId": "adminRemovePhoto",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            }
+          }
+        ],
+        "summary": "Remove a photo (removing the cover promotes the next one)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/AdminItem"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/items/{id}/photos/{photoId}/cover": {
+      "post": {
+        "operationId": "adminSetCover",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            }
+          }
+        ],
+        "summary": "Make a gallery photo the cover",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/AdminItem"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -2210,6 +2473,70 @@
         ],
         "additionalProperties": false
       },
+      "GalleryPhoto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "frente",
+              "espalda",
+              "etiqueta",
+              "detalle",
+              "uso",
+              null
+            ]
+          },
+          "labelText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "large": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instagram": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placeholder": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "original",
+          "card",
+          "large",
+          "instagram"
+        ],
+        "additionalProperties": false
+      },
       "PublicItem": {
         "type": "object",
         "properties": {
@@ -2267,6 +2594,32 @@
             "type": "string",
             "format": "date-time"
           },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "nueva_etiqueta",
+              "como_nueva",
+              "muy_buena",
+              "buena",
+              null
+            ]
+          },
+          "conditionLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GalleryPhoto"
+            },
+            "description": "Cover first, then the extra photos in order"
+          },
           "offer": {
             "anyOf": [
               {
@@ -2295,6 +2648,9 @@
           "photo",
           "whatsappUrl",
           "createdAt",
+          "condition",
+          "conditionLabel",
+          "photos",
           "offer"
         ],
         "additionalProperties": false
@@ -2399,6 +2755,32 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "nueva_etiqueta",
+              "como_nueva",
+              "muy_buena",
+              "buena",
+              null
+            ]
+          },
+          "conditionLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GalleryPhoto"
+            },
+            "description": "Cover first, then the extra photos in order"
           },
           "offer": {
             "anyOf": [
@@ -2529,6 +2911,9 @@
           "photo",
           "whatsappUrl",
           "createdAt",
+          "condition",
+          "conditionLabel",
+          "photos",
           "offer",
           "id",
           "activeOrder",
@@ -2777,6 +3162,20 @@
           "notes": {
             "type": "string",
             "maxLength": 500
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "nueva_etiqueta",
+              "como_nueva",
+              "muy_buena",
+              "buena",
+              "",
+              null
+            ]
           }
         },
         "required": [],
@@ -3613,6 +4012,29 @@
             "items": {
               "$ref": "#/components/schemas/Category"
             }
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "maxPhotos": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
@@ -3620,7 +4042,9 @@
           "pendingOrders",
           "instagramConfigured",
           "photoStorage",
-          "categories"
+          "categories",
+          "conditions",
+          "maxPhotos"
         ],
         "additionalProperties": false
       }

@@ -181,6 +181,18 @@ describe('contract', () => {
     expectContract('delete', '/api/admin/expenses/{id}', await h.admin('delete', `/api/admin/expenses/${exp.body.expense.id}`));
   });
 
+  test('gallery responses match their schemas', async () => {
+    const item = (await h.createItem({ condition: 'como_nueva' })).body.item;
+    const added = await h.admin('post', `/api/admin/items/${item.id}/photos`).field('label', 'espalda').attach('photo', h.JPEG, 'b.jpg');
+    expectContract('post', '/api/admin/items/{id}/photos', added);
+    expectContract('post', '/api/admin/items/{id}/photos', await h.admin('post', `/api/admin/items/${item.id}/photos`));
+    const extraId = added.body.item.photos[1].id;
+    expectContract('post', '/api/admin/items/{id}/photos/{photoId}/cover', await h.admin('post', `/api/admin/items/${item.id}/photos/${extraId}/cover`));
+    expectContract('delete', '/api/admin/items/{id}/photos/{photoId}', await h.admin('delete', `/api/admin/items/${item.id}/photos/${extraId}`));
+    expectContract('delete', '/api/admin/items/{id}/photos/{photoId}', await h.admin('delete', `/api/admin/items/${item.id}/photos/999999`));
+    expectContract('get', '/api/items/{ref}', await request(app).get(`/api/items/${item.ref}`));
+  });
+
   // Runs last: a route added to the contract without a response check fails here.
   test('every operation in the contract is exercised by these tests', () => {
     const all = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m} ${p}`));

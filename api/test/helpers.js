@@ -54,5 +54,5 @@ export function helpers(app, token) {
       .post('/api/orders')
       .send({ itemRef: ref, customerName: 'Ana', customerPhone: '8888 1234', paymentMethod: 'transfer', ...overrides });
   }
-  return { admin, createItem, reserve };
+  return { JPEG, admin, createItem, reserve };
 }

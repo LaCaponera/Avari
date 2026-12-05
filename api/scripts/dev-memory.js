@@ -34,6 +34,12 @@ const samples = [
     daysAgo: 1,
     sample: 'denim-jacket',
     bale: 'A',
+    condition: 'como_nueva',
+    // Demo gallery: other sample photos stand in for back / detail shots.
+    extras: [
+      ['denim-jacket-2', 'espalda'],
+      ['dark-jeans', 'detalle'],
+    ],
   },
   {
     garment: 'Camisa',
@@ -45,6 +51,7 @@ const samples = [
     notes: 'Oxford de algodón, cuello abotonado. Muy buen estado.',
     daysAgo: 1,
     sample: 'oxford-shirt',
+    condition: 'muy_buena',
     cost: 220,
   },
   {
@@ -73,7 +80,7 @@ const samples = [
     offer: { percent: 20 },
   },
   // Older pieces still for sale.
-  { garment: 'Sudadera', brand: 'Nike', size: 'L', color: 'gris', category: 'deportiva', price: 480, daysAgo: 9, sample: 'grey-hoodie', bale: 'A', offer: { price: 399, endsInDays: 5 } },
+  { garment: 'Sudadera', brand: 'Nike', size: 'L', color: 'gris', category: 'deportiva', price: 480, daysAgo: 9, sample: 'grey-hoodie', bale: 'A', offer: { price: 399, endsInDays: 5 }, condition: 'buena' },
   {
     garment: 'Cinturón',
     brand: 'Tommy Hilfiger',
@@ -203,8 +210,9 @@ for (const s of samples) {
     await q(
       `INSERT INTO items (store_id, ref, garment, brand, size, color, category_key, price_cordobas, notes, photo_id,
                           status, sale_channel, sold_at, created_at, updated_at,
-                          cost_cordobas, purchase_id, sold_price_cordobas, offer_price_cordobas, offer_ends_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, $15, $16, $17, $18, $19)`,
+                          cost_cordobas, purchase_id, sold_price_cordobas, offer_price_cordobas, offer_ends_at, condition)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, $15, $16, $17, $18, $19, $20)
+       RETURNING id`,
       [
         storeId,
         `${config.store.refPrefix}-${String(seq[0].n).padStart(3, '0')}`,
@@ -225,8 +233,17 @@ for (const s of samples) {
         soldAt ? (s.final ?? s.price) : null,
         s.offer ? (s.offer.price ?? Math.round(s.price * (1 - s.offer.percent / 100))) : null,
         s.offer?.endsInDays ? new Date(now + s.offer.endsInDays * DAY) : null,
+        s.condition ?? null,
       ],
-    );
+    ).then(async ({ rows }) => {
+      for (const [i, [sample, label]] of (s.extras || []).entries()) {
+        const { rows: xp } = await q(`INSERT INTO photos (provider, key, url) VALUES ('sample', $1, $2) RETURNING id`, [
+          `${sample}-extra-${rows[0].id}-${i}`,
+          `/samples/${sample}.webp`,
+        ]);
+        await q('INSERT INTO item_photos (item_id, photo_id, position, label) VALUES ($1, $2, $3, $4)', [rows[0].id, xp[0].id, i + 1, label]);
+      }
+    });
   });
 }
 

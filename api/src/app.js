@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cors from 'cors';
@@ -9,6 +8,7 @@ import { limits, securityHeaders } from './middleware/security.js';
 import { adminRouter, authRouter } from './routes/admin.js';
 import { publicRouter } from './routes/public.js';
 import { UPLOADS_DIR } from './services/photos.js';
+import { mountWeb } from './web.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // WEB_DIST can point to another build (e.g. to compare two versions locally).
@@ -29,7 +29,7 @@ export function createApp() {
     cors({
       origin: (origin, cb) => cb(null, Boolean(origin) && config.corsOrigins.includes(origin)),
       credentials: true,
-      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
       maxAge: 600,
     }),
   );
@@ -44,18 +44,8 @@ export function createApp() {
 
   app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '7d' }));
 
-  // Serve the built customer website (web/dist) from the same server: one URL,
-  // one deploy, no CORS. In development the web runs on Vite instead.
-  if (existsSync(WEB_DIST)) {
-    app.use(express.static(WEB_DIST, { maxAge: '1h', index: false }));
-    // Known client routes answer 200; anything else still gets the app (which
-    // shows its 404 page) but with a real 404 status for crawlers.
-    const CLIENT_ROUTES = /^\/(?:catalogo(?:\/[\w-]+)?|c\/[\w-]+|p\/[\w-]+(?:\/apartar)?|pedido\/[\w-]+|admin(?:\/[\w-]+)?)?\/?$/i;
-    app.get(/^\/(?!api\/|uploads\/).*/, (req, res) => {
-      res.status(CLIENT_ROUTES.test(req.path) ? 200 : 404);
-      res.sendFile(path.join(WEB_DIST, 'index.html'), { dotfiles: 'allow' });
-    });
-  }
+  // The built customer website, with link previews (see web.js).
+  mountWeb(app, WEB_DIST);
 
   app.use(errorHandler);
   return app;

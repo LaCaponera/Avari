@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Route, Routes, useLocation, useParams, Navigate } from 'react-router-dom'
 import { api } from './api.js'
 import { useApi } from './useApi.js'
@@ -6,10 +6,25 @@ import { SiteFooter, SiteHeader } from './components/site.jsx'
 import HomePage from './pages/HomePage.jsx'
 import CatalogPage from './pages/CatalogPage.jsx'
 import ItemPage from './pages/ItemPage.jsx'
-import ReservePage from './pages/ReservePage.jsx'
-import OrderPage from './pages/OrderPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
-import AdminPage from './pages/AdminPage.jsx'
+import { WhatsAppIcon } from './components/common.jsx'
+
+// Pages most visitors never open load on demand.
+const ReservePage = lazy(() => import('./pages/ReservePage.jsx'))
+const OrderPage = lazy(() => import('./pages/OrderPage.jsx'))
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
+
+// Phones: WhatsApp one tap away on browsing pages. The garment page has its
+// own bar; checkout, order and admin pages stay uncluttered.
+function FloatingWhatsApp({ url }) {
+  const { pathname } = useLocation()
+  if (!url || /^\/(p|pedido|admin)(\/|$)/.test(pathname)) return null
+  return (
+    <a className="fab-whatsapp" href={url} target="_blank" rel="noreferrer" aria-label="Escribir a AVARI por WhatsApp">
+      <WhatsAppIcon size={26} />
+    </a>
+  )
+}
 
 // New page: start at the top. Link to "/#drop": scroll to that section once it
 // is on the page (the home renders it immediately, even while loading).
@@ -52,6 +67,7 @@ export default function App() {
       <ScrollManager />
       <SiteHeader config={config} />
       <main id="contenido" className="site-main" tabIndex={-1}>
+        <Suspense fallback={<div className="page wrap page-loading" aria-busy="true" />}>
         <Routes>
           <Route path="/" element={<HomePage categories={categories} config={config} />} />
           <Route path="/catalogo" element={<CatalogPage categories={categories} />} />
@@ -63,8 +79,10 @@ export default function App() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </Suspense>
       </main>
       <SiteFooter config={config} />
+      <FloatingWhatsApp url={config?.whatsappUrl} />
     </div>
   )
 }

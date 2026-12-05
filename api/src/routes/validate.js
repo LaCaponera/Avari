@@ -72,8 +72,27 @@ export function parseItemFields(body, { partial = false } = {}) {
     else out.priceCordobas = Math.round(price);
   }
 
+  if (!partial || body.condition !== undefined) {
+    const condition = str(body.condition);
+    if (condition && !CONDITIONS.includes(condition)) errors.push('condition');
+    // Optional: empty clears it (on edit) or leaves it unknown (on create).
+    else if (condition || body.condition !== undefined) out.condition = condition || null;
+  }
+
   if (errors.length) throw new HttpError(400, 'Revisá los datos de la prenda.', { fields: errors });
   return out;
+}
+
+export const CONDITIONS = ['nueva_etiqueta', 'como_nueva', 'muy_buena', 'buena'];
+export const PHOTO_LABELS = ['frente', 'espalda', 'etiqueta', 'detalle', 'uso'];
+
+// Labels for extra photos: "espalda,etiqueta" or a single label. Unknown → none.
+export function parsePhotoLabels(value) {
+  scalar(value);
+  return str(value)
+    .split(',')
+    .map((l) => l.trim())
+    .map((l) => (PHOTO_LABELS.includes(l) ? l : null));
 }
 
 // Nicaraguan numbers have 8 digits; WhatsApp needs the 505 country code.
