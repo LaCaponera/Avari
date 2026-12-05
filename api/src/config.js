@@ -36,10 +36,9 @@ export const config = {
     refPrefix: env.REF_PREFIX || 'AV',
   },
 
-  cloudinary: {
-    url: env.CLOUDINARY_URL || '',
-    folder: env.CLOUDINARY_FOLDER || 'avari',
-  },
+  // Photos: any S3-compatible bucket (Neon Object Storage, Cloudflare R2…).
+  // The standard AWS_* names also work, as some providers write those.
+  storage: storageConfig(),
 
   instagram: {
     userId: env.IG_USER_ID || '',
@@ -51,4 +50,19 @@ export const config = {
 
 export function instagramConfigured() {
   return Boolean(config.instagram.userId && config.instagram.accessToken);
+}
+
+function storageConfig() {
+  const endpoint = (env.STORAGE_ENDPOINT || env.AWS_ENDPOINT_URL_S3 || env.AWS_ENDPOINT_URL || '').replace(/\/$/, '');
+  const bucket = env.STORAGE_BUCKET || '';
+  return {
+    endpoint,
+    bucket,
+    region: env.STORAGE_REGION || env.AWS_REGION || 'auto',
+    accessKeyId: env.STORAGE_ACCESS_KEY_ID || env.AWS_ACCESS_KEY_ID || '',
+    secretAccessKey: env.STORAGE_SECRET_ACCESS_KEY || env.AWS_SECRET_ACCESS_KEY || '',
+    // Where browsers and Instagram read the files. Default: path-style URL of
+    // a public-read bucket. Set it when a CDN or custom domain sits in front.
+    publicBaseUrl: (env.STORAGE_PUBLIC_URL || (endpoint && bucket ? `${endpoint}/${bucket}` : '')).replace(/\/$/, ''),
+  };
 }

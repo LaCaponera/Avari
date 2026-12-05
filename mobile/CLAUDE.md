@@ -47,7 +47,7 @@ src/lib/api.js      The ONLY file that talks HTTP.
   is AES-256-GCM encrypted before it reaches SQLite (`src/data/cipher.js`).
   Never write customer or order data to SQLite, files or logs in plain text.
 - The app bundle contains no API keys or secrets: only `EXPO_PUBLIC_API_URL`.
-  Instagram, Cloudinary and database credentials stay on the server, and the
+  Instagram, photo-storage and database credentials stay on the server, and the
   app reaches those services only through the Avari API (proxy).
 - Logout deletes the token, the local data **and** the key.
 

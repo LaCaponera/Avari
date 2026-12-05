@@ -39,7 +39,14 @@ export function useNewItemViewModel() {
   async function pickPhoto(source) {
     const permission = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) return 'denied';
-    const options = { mediaTypes: ['images'], quality: 0.7, allowsEditing: false, exif: false }; // no GPS metadata
+    const options = {
+      mediaTypes: ['images'],
+      quality: 0.7,
+      allowsEditing: false,
+      exif: false, // no GPS metadata (the server strips it too)
+      // iPhone library photos may be HEIC, which the server cannot read: ask iOS for a JPEG.
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    };
     const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     if (!result.canceled && result.assets?.[0]) setPhoto(result.assets[0]);
     return 'ok';

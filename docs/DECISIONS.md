@@ -255,3 +255,21 @@ say it at the defense. Ordered from the big picture down.
 - `computeFinance(rows, period)` takes rows and returns numbers; the database
   part only loads one store's rows. So the money rules are tested without a
   database (`api/test/finance.test.js`), including time zones (a sale at 03:00 UTC on April 1 is still March 31 in Nicaragua).
+
+---
+
+## H. Photos: our own processing + an S3-compatible bucket (2026-12-05)
+
+- **Problem:** Cloudinary refuses accounts from Nicaragua. A VPN would break
+  its terms and could cost us every photo, so it was not an option.
+- **Chosen:** Neon Object Storage (same account as the database, 5 GB free,
+  same region), reached through the **standard S3 API**. The API itself makes
+  the four sizes with `sharp` when a photo is uploaded.
+- **Not locked in:** the code speaks S3, so Cloudflare R2, Supabase Storage or
+  AWS S3 work by changing the `STORAGE_*` variables. Neon Object Storage is in
+  beta; this is the exit door.
+- **Security side effects (tested):** every upload is decoded, so a fake image
+  is refused; re-encoding drops EXIF, so the GPS position of the owner's house
+  never reaches the website; a failed upload deletes what it already wrote.
+- **CSP:** images are allowed only from `'self'` and the bucket's origin, read from configuration.
+- **Say it:** *"We moved the image work into our own API: the store depends only on a standard storage API, and every photo is checked and cleaned before it is published."*

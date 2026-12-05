@@ -53,12 +53,12 @@ New garment / Inventory / Orders      Home / Catalog / Item / Reserve / Order
         └──────────────┬─────────────────────┘
                Express API (serves web/dist in production)
                │            │             │
-        PostgreSQL (Neon)  Cloudinary  Instagram Graph API (optional)
+        PostgreSQL (Neon)  Neon Object Storage (photos)  Instagram Graph API (optional)
 ```
 
 | Folder | Stack |
 |---|---|
-| `api/` | Node 22, Express 5, PostgreSQL via `pg` (raw parameterized SQL, numbered atomic migrations), bcryptjs, JWT (HttpOnly cookie for web, Keychain token for mobile), multer, Cloudinary, custom security middleware. Tests: supertest + PGlite (real PostgreSQL in WASM), OpenAPI contract test, `npm run redteam`. |
+| `api/` | Node 22, Express 5, PostgreSQL via `pg` (raw parameterized SQL, numbered atomic migrations), bcryptjs, JWT (HttpOnly cookie for web, Keychain token for mobile), multer, sharp + S3 client (photos in Neon Object Storage), custom security middleware. Tests: supertest + PGlite (real PostgreSQL in WASM), OpenAPI contract test, `npm run redteam`. |
 | `web/` | React 19, Vite 8, react-router 7, GSAP 3.15 (ScrollTrigger and SplitText) with @gsap/react, Three.js 0.181. oxlint for linting. |
 | `mobile/` | Expo SDK 58 and Expo Router. MVVM (ViewModel hooks), state machine, offline cache + outbox in expo-sqlite encrypted with AES-256-GCM (@noble/ciphers, key in secure-store), NetInfo, expo-crypto, image-picker, sharing, clipboard. All work in Expo Go. |
 | `render.yaml` | One free Render web service: it builds the website and the API serves it. |
@@ -83,7 +83,7 @@ available ──reserve (web)──▶ reserved ──Daniel confirms payment─
 ```
 - Every transition is a conditional UPDATE in a transaction, backed by a partial unique index. Reservations expire after 24 h.
 - When two customers reserve the same piece at once, one wins and the other gets HTTP 409: "Alguien acaba de apartar esta prenda".
-- A test fires 12 simultaneous reservations and checks that only one succeeds. **70 API tests pass (API, security, contract, finance), 23/23 red-team attacks blocked, 29 mobile tests pass.**
+- A test fires 12 simultaneous reservations and checks that only one succeeds. **77 API tests pass (API, security, contract, finance, photos), 23/23 red-team attacks blocked, 29 mobile tests pass.**
 
 ### Instagram
 - **Assisted sharing always works:** the app copies the caption and opens the 4:5 photo in the iOS share sheet.
@@ -132,7 +132,7 @@ npm test                     # API tests on PGlite (in-memory PostgreSQL)
   - database: `DATABASE_URL` (Neon);
   - owner login: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `JWT_SECRET` (32+ chars);
   - store details: `WHATSAPP_NUMBER`, `BANK_DETAILS`, `PICKUP_DETAILS`, `PUBLIC_URL`, `INSTAGRAM_HANDLE`;
-  - photos: `CLOUDINARY_URL`;
+  - photos: `STORAGE_*` (Neon Object Storage; Cloudinary does not serve Nicaragua);
   - optional, for direct Instagram publishing: `IG_*`.
 - Without `WHATSAPP_NUMBER`, the WhatsApp links have no phone number.
 - **Deploy:**
@@ -250,7 +250,7 @@ npm test                     # API tests on PGlite (in-memory PostgreSQL)
 ## 6. Open items and future work
 
 **Before Friday**
-- Create `api/.env` (Neon `DATABASE_URL`, owner email/password, JWT, WhatsApp number, bank details, Cloudinary) and `mobile/.env`.
+- Create `api/.env` (Neon `DATABASE_URL`, owner email/password, JWT, WhatsApp number, bank details, STORAGE_* for photos) and `mobile/.env`.
 - Run `npm install` in `mobile/` (new dependencies: expo-sqlite, expo-crypto, netinfo, @noble/ciphers).
 - Deploy to Render.
 - Test the full flow on the iPhone.

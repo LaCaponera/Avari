@@ -11,7 +11,7 @@ Legend: ✅ done and verified · 🟡 done, needs your action/verification on a 
 Run everything:
 
 ```bash
-cd api && npm test && npm run redteam && npm audit     # 70 tests · 23/23 attacks blocked · 0 vulns
+cd api && npm test && npm run redteam && npm audit     # 77 tests · 23/23 attacks blocked · 0 vulns
 cd mobile && npm test                                   # 29 tests
 ```
 
@@ -90,7 +90,7 @@ cd mobile && npm test                                   # 29 tests
 |---|---|---|---|
 | Tokens in iOS Keychain / Android KeyStore (constitution 3) | expo-secure-store, `WHEN_UNLOCKED_THIS_DEVICE_ONLY` | `mobile/src/lib/auth.js` | ✅ |
 | Encrypted local data | AES-256-GCM per value in SQLite; key in Keychain; crypto-shred on logout | `mobile/src/data/`; tests prove no plaintext and tamper detection | ✅ |
-| Zero embedded secrets; proxy routing | Only `EXPO_PUBLIC_API_URL` in the bundle; Instagram/Cloudinary/DB through the API | bundle scan (CI job); architecture test | ✅ |
+| Zero embedded secrets; proxy routing | Only `EXPO_PUBLIC_API_URL` in the bundle; Instagram/photo storage/DB through the API | bundle scan (CI job); architecture test | ✅ |
 | Safe deep-link handling | `+native-intent.js` allowlist + ViewModel id validation + auth gate | `mobile/test/deeplink.test.mjs` | ✅ |
 | Documented prevention of reverse engineering & local data theft | Threat table, residual risks | `docs/security/MOBILE.md` | ✅ |
 | Hardware API (§2) | Camera (expo-image-picker), permission at use, no mic, no EXIF/GPS | `useNewItemViewModel.js`, RFC 0105 | ✅ |

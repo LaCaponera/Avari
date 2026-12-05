@@ -28,7 +28,7 @@ the same platform (BOLA), and someone who gets the phone or the app bundle.
 ```
 Customer browser ─┐                  ┌─ PostgreSQL (Neon, TLS)
 Owner browser ────┼─ HTTPS ─ API ────┤
-Owner phone app ──┘   (Express 5)    └─ Cloudinary (photos), Instagram Graph API
+Owner phone app ──┘   (Express 5)    └─ Photo bucket (Neon Object Storage, S3 API), Instagram Graph API
 ```
 
 Everything that crosses into the API is untrusted, including requests from our own website and app.
@@ -44,10 +44,10 @@ Everything that crosses into the API is untrusted, including requests from our o
 | | **Mobile session:** token in the body only when `client: "mobile"`; stored in the Keychain/Keystore (expo-secure-store) | `mobile/src/lib/auth.js` | `docs/security/MOBILE.md` |
 | | Brute force: `loginByIp` 10/10 min plus `loginByEmail` 8/10 min | `middleware/security.js` | redteam #23 |
 | **API3 Property-level** | Inputs pass through whitelists (`parseItemFields`, `parseOrderFields`, `parseItemFinance`, `parseOffer`); status changes only through dedicated endpoints; public mappers never include phones, store ids, hashes, **costs, bales or final prices** (`publicItem` vs `adminItem`) | `routes/validate.js`, `repos/*` | security.test API3; redteam #11–12 |
-| **API4 Resource consumption** | JSON limit 100 kB, one photo of up to 15 MB, image types only (JPEG/PNG/HEIC/WebP); global 300 req/min per IP; reserve 10/10 min; order lookup 30/min; order codes have 10 random characters (~10^15 combinations) | `app.js`, `middleware/security.js` | redteam #21–22 |
+| **API4 Resource consumption** | JSON limit 100 kB, one photo of up to 15 MB, image types only; every photo is **decoded and re-encoded** on the server (fake images refused, EXIF/GPS stripped, sharp limited to one job at a time); global 300 req/min per IP; reserve 10/10 min; order lookup 30/min; order codes have 10 random characters (~10^15 combinations) | `app.js`, `middleware/security.js` | redteam #21–22 |
 | **API5 Function-level** | `adminRouter.use(requireOwner, requireSameOrigin)`: no owner route exists outside it | `routes/admin.js` | redteam #13 |
 | **API6 Business flows** | Reserving is atomic: a conditional `UPDATE … WHERE status='available'` in a transaction **plus** a partial UNIQUE index (one pending order per item) enforced by PostgreSQL; holds expire after 24 h | `services/inventory.js`, `001_schema.sql` | api.test (concurrency); redteam #14 (8 simultaneous → 1 winner) |
-| **API7 SSRF** | The API never fetches a URL supplied by a user. Instagram publishing sends Meta only the Cloudinary URL we generated | `services/instagram.js` | code review |
+| **API7 SSRF** | The API never fetches a URL supplied by a user. Instagram publishing sends Meta only the public URL of a photo the API itself stored | `services/instagram.js` | code review |
 | **API8 Injection** | 100 % parameterized queries (`$1, $2…`); the only dynamic SQL is constant strings chosen in code; ids/refs/codes are parsed with regexes before reaching the DB; objects are rejected where strings are expected | `repos/*`, `routes/validate.js` | security.test API8; redteam #15–16 |
 | **API8 Misconfiguration** | Security headers (CSP `default-src 'self'`, HSTS, nosniff, `X-Frame-Options: DENY`, Referrer-Policy, `Cache-Control: no-store` on /api); `x-powered-by` off; CORS allowlist (never `*`); `requireSameOrigin` against CSRF; errors mapped to generic messages (no SQL or stack traces) | `middleware/security.js`, `middleware/errors.js`, `app.js` | redteam #17–20 |
 | **API9 Inventory** | `docs/openapi.json` describes every route; a contract test fails if code and spec drift apart | `test/contract.test.js` | `npm test` |
@@ -57,7 +57,7 @@ Everything that crosses into the API is untrusted, including requests from our o
 
 - Secrets live only in environment variables (Render dashboard / local `.env`, which git ignores). `api/.env.example` lists the names, never the values.
 - The server refuses to start without `DATABASE_URL`, and in production also without a `JWT_SECRET` of at least 32 characters (`src/server.js`).
-- The mobile app contains **no** secrets: it only knows the public API URL. Instagram tokens, Cloudinary keys and the DB password stay on the server.
+- The mobile app contains **no** secrets: it only knows the public API URL. Instagram tokens, photo-storage keys and the DB password stay on the server.
 
 ## 5. Running the red team
 

@@ -6,14 +6,16 @@ process.env.ADMIN_EMAIL = 'owner@avari.test';
 process.env.ADMIN_PASSWORD = 'test-password';
 process.env.JWT_SECRET = 'test-secret';
 process.env.WHATSAPP_NUMBER = '505 8888 0000';
-process.env.CLOUDINARY_URL = '';
+process.env.STORAGE_BUCKET ??= ''; // local disk unless a test file sets a bucket
 
 export const { connectMemory, db } = await import('../src/db/index.js');
 export const { boot } = await import('../src/boot.js');
 export const { createApp } = await import('../src/app.js');
 export const { config } = await import('../src/config.js');
 
-export const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff, 0xd9]);
+// A real (small) JPEG: the API decodes every upload and refuses fake images.
+const { default: sharp } = await import('sharp');
+export const JPEG = await sharp({ create: { width: 400, height: 520, channels: 3, background: '#3b5b8c' } }).jpeg().toBuffer();
 
 export async function setup() {
   await connectMemory();

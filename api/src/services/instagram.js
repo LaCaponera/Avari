@@ -142,7 +142,7 @@ export async function publishToInstagram(storeId, itemId, origin) {
     if (!containerId) {
       const imageUrl = photoUrls(item.photo, origin).instagram;
       if (!imageUrl.startsWith('https://')) {
-        throw new Error('La foto no tiene una URL pública. Configurá Cloudinary para publicar en Instagram.');
+        throw new Error('La foto no tiene una URL pública. Configurá el almacenamiento de fotos (STORAGE_*) para publicar en Instagram.');
       }
       const created = await graph('POST', `${igUser}/media`, { image_url: imageUrl, caption: instagramCaption(item) });
       containerId = created.id;

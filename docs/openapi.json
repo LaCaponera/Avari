@@ -3604,7 +3604,7 @@
           "photoStorage": {
             "type": "string",
             "enum": [
-              "cloudinary",
+              "s3",
               "local"
             ]
           },

@@ -21,7 +21,7 @@ Nothing is written to AsyncStorage, plain files or logs (enforced by
 
 | Threat | Control | Evidence |
 |---|---|---|
-| **Hardcoded API credentials** in the bundle | The app holds no secrets. Instagram, Cloudinary and database credentials live only on the server; the app reaches them through the Avari API (**proxy routing**), authenticated with the owner's own session | Exported Android bundle scanned for secret patterns: none; only `EXPO_PUBLIC_API_URL` is inlined. Architecture test: only `EXPO_PUBLIC_(API\|WEB)_URL` env vars are read and no credential-looking literals exist |
+| **Hardcoded API credentials** in the bundle | The app holds no secrets. Instagram, photo-storage and database credentials live only on the server; the app reaches them through the Avari API (**proxy routing**), authenticated with the owner's own session | Exported Android bundle scanned for secret patterns: none; only `EXPO_PUBLIC_API_URL` is inlined. Architecture test: only `EXPO_PUBLIC_(API\|WEB)_URL` env vars are read and no credential-looking literals exist |
 | **Stolen/rooted phone or backup copy reads local data** | SQLite holds only ciphertext; the key is in the Keychain/Keystore, bound to this device and the unlocked state | Unit test: the raw stored row contains no customer name or phone; a different key reads nothing |
 | **Tampering with cached data** (e.g., edit an order to look confirmed) | GCM authentication tag: a modified row fails to decrypt and is treated as missing; the server is the source of truth anyway | Unit test "a tampered row … reads as missing" |
 | **Session theft after logout / device handover** | Logout deletes the token, wipes the cache and outbox, and deletes the key (crypto-shredding: old copies of the file become useless) | `lib/auth.js` → `destroyLocalStore()` |
@@ -50,5 +50,5 @@ Nothing is written to AsyncStorage, plain files or logs (enforced by
 cd mobile
 npm test                                   # crypto, state machine, sync, deep links, architecture
 npx expo export --platform android --output-dir /tmp/exp
-strings /tmp/exp/_expo/static/js/android/*.hbc | grep -iE "secret|api_key|postgres://|cloudinary://|BEGIN PRIVATE"   # → nothing
+strings /tmp/exp/_expo/static/js/android/*.hbc | grep -iE "secret|api_key|postgres://|BEGIN PRIVATE"   # → nothing
 ```

@@ -1,4 +1,4 @@
-# RFC 0005 — [DEPENDENCY RFC] `cors`, `multer`, `cloudinary`
+# RFC 0005 — [DEPENDENCY RFC] `cors`, `multer` (`cloudinary` removed, see RFC 0007)
 
 **Status:** Accepted · **Scope:** `api/` runtime
 
@@ -16,17 +16,11 @@
 - **Known CVEs:** CVE-2025-47935 and CVE-2025-47944 (DoS, fixed in 2.0.0),
   CVE-2025-48997 (fixed in 2.0.1) and CVE-2025-7338 (fixed in 2.0.2). We run
   2.5.0, so all are fixed. We also limit uploads to one file of up to 15 MB and 20 fields, with an image MIME allowlist,
-  and keep the file in memory only until it is sent to Cloudinary.
+  and keep the file in memory only until it is processed and sent to the photo bucket.
 - **Audit:** 0 vulnerabilities.
 
-## `cloudinary` 2.11.0
-- **Need:** store photos and produce the 4:5 crops for the web and Instagram
-  (the free Render disk is wiped on every deploy).
-- **Custom?** We could call Cloudinary's REST API with `fetch` and a signed
-  request; the SDK does the signing correctly and has 1 dependency.
-- **Secret isolation:** `CLOUDINARY_URL` lives only on the server; the phone
-  uploads to *our* API, never to Cloudinary directly.
-- **Audit:** 0 vulnerabilities. Without `CLOUDINARY_URL`, photos fall back to local disk (development).
+## `cloudinary` 2.11.0 — removed (2026-12-05)
+Cloudinary does not serve Nicaragua. Replaced by an S3-compatible bucket plus our own resizing: RFC 0007.
 
 ## Decision
-All three accepted.
+`cors` and `multer` accepted.

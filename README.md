@@ -52,7 +52,7 @@ render.yaml        One-click deploy (API + built website as one service)
         └──────────────┬────────────────┘
                  Express API  ── serves web/dist in production
                  │        │         │
-          PostgreSQL     Cloudinary  Instagram Graph API (optional)
+          PostgreSQL     Photo bucket  Instagram Graph API (optional)
           (Neon)         photos +    POST /media → /media_publish
           3NF schema     4:5 JPEG
 ```
@@ -171,7 +171,7 @@ Requirements: Node 22+ and the **Expo Go** app on the phone.
 3. **With a real database:** create a free PostgreSQL on Neon, copy
    `api/.env.example` to `api/.env` and fill in `DATABASE_URL`, `JWT_SECRET`
    (32+ random characters), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `WHATSAPP_NUMBER`,
-   `BANK_DETAILS` and `CORS_ORIGINS`. `CLOUDINARY_URL` is optional locally
+   `BANK_DETAILS` and `CORS_ORIGINS`. The `STORAGE_*` photo bucket is optional locally
    (without it photos go to `api/uploads`). Then `npm run dev:api`
    (migrations run on start) and `npm run dev:web` (http://localhost:5173,
    proxies `/api`).
@@ -274,7 +274,7 @@ as `{provider, key, url}`, and the server is plain Node with no host-specific co
 |---|---|
 | Customers wait while the free server wakes up | A paid always-on instance on Render (same `render.yaml`, change `plan`) or another Node host |
 | Neon free tier storage or compute limits | Upgrade the same Neon project in place, or move with `pg_dump` to any PostgreSQL host |
-| Cloudinary free monthly credits run out | Cloudinary paid plan, or move to object storage + CDN (e.g. Cloudflare R2) with a script that copies files and rewrites `photo.*` |
+| Neon Object Storage free 5 GB runs out | Neon paid plan, or move the bucket to Cloudflare R2 (change the `STORAGE_*` variables) with a script that copies files and rewrites `photo.*` |
 | The owner misses reservations when the app is closed | Push notifications with `expo-notifications` and a development build. Requires an Apple Developer account |
 | Customers want to pay online | A payment gateway or payment link that operates in Nicaragua. A webhook would confirm the order automatically (`paymentMethod: 'card'`) |
 | The Instagram token expires every 60 days | Scheduled job that refreshes the token (small, no cost) |

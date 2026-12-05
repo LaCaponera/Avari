@@ -18,7 +18,7 @@ middleware*. Here the custom option won.
   in the live defense, which a package's defaults cannot.
 - **Exact policy:** we need limits keyed by *email* as well as IP (to stop a
   slow distributed guess at the owner's password), and a CSP that allows
-  exactly Cloudinary images. Configuring packages to do this is about as much code.
+  exactly our photo bucket. Configuring packages to do this is about as much code.
 - **Supply chain:** four fewer packages (and their dependency trees) on the auth path.
 - `csurf` is deprecated; SameSite=Strict plus an Origin check is the current recommendation for cookie sessions.
 

@@ -15,7 +15,8 @@ dev). `mobile/` **3 moderate**, all in Expo's build tooling: see RFC 0108.
 | [0002](0002-bcryptjs.md) | `bcryptjs` 3.0 | API runtime | Accepted (over `argon2`) |
 | [0003](0003-jsonwebtoken.md) | `jsonwebtoken` 9.0 | API runtime | Accepted, algorithm pinned |
 | [0004](0004-custom-security-middleware.md) | *(none)*: `helmet`, `express-rate-limit`, `cookie-parser`, `csurf` | API | **Rejected in favor of custom middleware** |
-| [0005](0005-cors-multer-cloudinary.md) | `cors` 2.8, `multer` 2.5, `cloudinary` 2.11 | API runtime | Accepted |
+| [0005](0005-cors-multer-cloudinary.md) | `cors` 2.8, `multer` 2.5 (`cloudinary` removed) | API runtime | Accepted |
+| [0007](0007-s3-client-and-sharp.md) | `@aws-sdk/client-s3` 3, `sharp` 0.35 | API runtime | Accepted (replaces Cloudinary) |
 | [0006](0006-test-tooling.md) | `@electric-sql/pglite`, `@apidevtools/swagger-parser`, `supertest` | API dev only | Accepted |
 | [0101](0101-expo-sqlite.md) | `expo-sqlite` 58.0 | Mobile | Accepted (without SQLCipher) |
 | [0102](0102-noble-ciphers.md) | `@noble/ciphers` 2.4 | Mobile | Accepted |

@@ -12,6 +12,7 @@ import { createHmac } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const targetArg = process.argv.indexOf('--target');
@@ -30,7 +31,7 @@ if (!REMOTE) {
   process.env.ADMIN_PASSWORD = 'owner-pass-redteam';
   process.env.JWT_SECRET = 'redteam-' + Math.random().toString(36).slice(2);
   process.env.CORS_ORIGINS = 'https://avari.example';
-  process.env.CLOUDINARY_URL = '';
+  process.env.STORAGE_BUCKET = ''; // photos on local disk
   delete process.env.RATE_LIMITS; // limits ON: they are part of the defense
   const { connectMemory, db } = await import('../src/db/index.js');
   const { boot } = await import('../src/boot.js');
@@ -87,7 +88,7 @@ async function createItem(garment) {
   const fd = new FormData();
   const fields = { garment, brand: 'Adidas', size: 'M', color: 'azul', category: 'deportiva', priceCordobas: '350' };
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
-  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff, 0xd9]);
+  const jpeg = await sharp({ create: { width: 200, height: 250, channels: 3, background: '#335577' } }).jpeg().toBuffer();
   fd.append('photo', new Blob([jpeg], { type: 'image/jpeg' }), 'x.jpg');
   const res = await fetch(BASE + '/api/admin/items', { method: 'POST', headers: { Authorization: `Bearer ${owner.token}` }, body: fd });
   return (await res.json()).item;

@@ -16,7 +16,7 @@ import { listCategories } from '../repos/reference.js';
 import { defaultPeriod, loadFinance } from '../services/finance.js';
 import { cancelOrder, confirmOrder, markAvailableAgain, releaseExpired, sellDirectly } from '../services/inventory.js';
 import { markSharedManually, publishToInstagram } from '../services/instagram.js';
-import { activeDriver, savePhoto } from '../services/photos.js';
+import { activeDriver, discardPhoto, savePhoto } from '../services/photos.js';
 import { adminExpense, adminItem, adminOrder, adminPurchase, originOf } from '../services/presenters.js';
 import {
   ITEM_STATUS,
@@ -129,11 +129,12 @@ adminRouter.post('/items', upload.single('photo'), async (req, res) => {
   await assertOwnPurchase(storeId, costing.purchaseId);
   if (!req.file) throw new HttpError(400, 'Falta la foto de la prenda.', { fields: ['photo'] });
 
-  const photo = await savePhoto(req.file.buffer, req.file.mimetype);
+  const photo = await savePhoto(req.file.buffer);
   let item;
   try {
     item = await Items.create(storeId, fields, photo, clientRequestId, config.store.refPrefix, costing);
   } catch (error) {
+    await discardPhoto(photo); // no garment, no files left behind
     // Two identical retries raced each other: return the winner.
     if (error.code === '23505' && clientRequestId) {
       const existing = await Items.findByClientRequestId(storeId, clientRequestId);

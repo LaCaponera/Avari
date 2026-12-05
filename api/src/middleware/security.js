@@ -7,12 +7,21 @@ import { HttpError } from './errors.js';
 
 // --- Security headers -------------------------------------------------------
 
+// Photos live in the storage bucket: allow exactly that origin for images.
+const photoOrigin = (() => {
+  try {
+    return config.storage.publicBaseUrl ? new URL(config.storage.publicBaseUrl).origin : '';
+  } catch {
+    return '';
+  }
+})();
+
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   // style="" attributes (CSS variables set by React) need inline styles.
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://res.cloudinary.com",
+  `img-src 'self' data:${photoOrigin ? ` ${photoOrigin}` : ''}`,
   "font-src 'self'",
   "connect-src 'self'",
   "object-src 'none'",
