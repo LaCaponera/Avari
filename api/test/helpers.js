@@ -1,5 +1,9 @@
 // Test setup: a fresh in-memory PostgreSQL (PGlite) per test file, migrated
 // with the same SQL files as production.
+//
+// TEST_DATABASE_URL=postgresql://... runs the same suite against a real
+// PostgreSQL server through the production driver (`pg`). The schema "public"
+// of that database is DROPPED before each test file: use a throwaway database.
 import request from 'supertest';
 
 process.env.ADMIN_EMAIL = 'owner@avari.test';
@@ -8,7 +12,7 @@ process.env.JWT_SECRET = 'test-secret';
 process.env.WHATSAPP_NUMBER = '505 8888 0000';
 process.env.STORAGE_BUCKET ??= ''; // local disk unless a test file sets a bucket
 
-export const { connectMemory, db } = await import('../src/db/index.js');
+export const { connectMemory, connectPostgres, db } = await import('../src/db/index.js');
 export const { boot } = await import('../src/boot.js');
 export const { createApp } = await import('../src/app.js');
 export const { config } = await import('../src/config.js');
@@ -18,7 +22,12 @@ const { default: sharp } = await import('sharp');
 export const JPEG = await sharp({ create: { width: 400, height: 520, channels: 3, background: '#3b5b8c' } }).jpeg().toBuffer();
 
 export async function setup() {
-  await connectMemory();
+  if (process.env.TEST_DATABASE_URL) {
+    await connectPostgres(process.env.TEST_DATABASE_URL);
+    await db().exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  } else {
+    await connectMemory();
+  }
   await boot({ log: () => {} });
   const app = createApp();
   const res = await request(app).post('/api/auth/login').send({ email: 'owner@avari.test', password: 'test-password', client: 'mobile' });

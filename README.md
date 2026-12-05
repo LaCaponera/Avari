@@ -192,6 +192,16 @@ Requirements: Node 22+ and the **Expo Go** app on the phone.
    npm test --prefix mobile         # offline core, encryption, sync, deep links, MVVM rules
    ```
 
+   The API suite runs on PGlite by default. To run it against a real
+   PostgreSQL server through the production driver, set
+   `TEST_DATABASE_URL` to a **throwaway** database (its schema is dropped).
+
+6. **After deploying**, check the live site (read-only, changes nothing):
+
+   ```powershell
+   npm run smoke --prefix api -- https://avari-xxxx.onrender.com
+   ```
+
 Everything the mobile app uses (camera, photo library, SQLite, secure
 storage, crypto, network status, share sheet, clipboard) is included in
 Expo Go. No custom build is needed.

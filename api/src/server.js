@@ -22,4 +22,8 @@ await boot();
 createApp().listen(config.port, '0.0.0.0', () => {
   console.log(`Avari API listening on http://localhost:${config.port}`);
   console.log(`Photo storage: ${activeDriver()} | Instagram API: ${instagramConfigured() ? 'on' : 'off'}`);
+  if (config.isProduction && activeDriver() === 'local') {
+    // The host erases local files on every deploy: photos would disappear.
+    console.error('WARNING: STORAGE_BUCKET is not set. Photos are saved on this server\'s disk and will be lost on the next deploy.');
+  }
 });
