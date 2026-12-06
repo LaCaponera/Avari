@@ -21,6 +21,11 @@ export const executors = {
   // Older outbox entries (before the gallery) carry one photoPath.
   createItem: async ({ fields, photos, photoPath, mimeType, clientRequestId }) => {
     const list = photos?.length ? photos : [{ path: photoPath, mimeType, label: null }];
+    // A photo the phone no longer has can never be sent: say so instead of retrying forever.
+    const missing = list.filter((p) => !fileExists(p.path));
+    if (missing.length) {
+      throw Object.assign(new Error(`${missing.length === list.length ? 'Las fotos guardadas' : 'Una foto guardada'} de esta prenda ya no está en el teléfono. Volvé a cargarla.`), { status: 410 });
+    }
     const [cover, ...extras] = list;
     const data = new FormData();
     data.append('photo', { uri: cover.path, name: 'prenda.jpg', type: cover.mimeType || 'image/jpeg' });
@@ -51,6 +56,14 @@ export async function keepPhotoForLater(uri, id) {
   const target = new File(dir, `${id}.jpg`);
   await new File(uri).copy(target);
   return target.uri;
+}
+
+function fileExists(path) {
+  try {
+    return new File(path).exists;
+  } catch {
+    return true; // can't tell: let the upload try
+  }
 }
 
 function deleteQueuedPhoto(path) {

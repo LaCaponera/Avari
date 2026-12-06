@@ -53,6 +53,8 @@ function describe(error) {
   if (!error) return null;
   if (error.reason === 'offline') return 'El teléfono no tiene conexión.';
   if (error.reason === 'unreachable') return `El servidor de Avari no respondió (${API_URL}).`;
+  if (error.reason === 'slow') return `El servidor responde, pero el envío tardó demasiado (${error.detail}). Con fotos grandes y Wi-Fi lento puede pasar.`;
+  if (error.reason === 'failed') return `El servidor responde, pero este envío no llegó${error.detail ? ` (detalle: ${error.detail})` : ''}.`;
   if (error.status) return `El servidor respondió con un error (${error.status}): ${error.message}`;
   return error.message;
 }

@@ -23,7 +23,7 @@ export function createSync({ storage, execute, isNetworkError }) {
       } catch (err) {
         if (isNetworkError(err)) {
           report.stoppedBy = 'offline';
-          report.error = { action: action.label, reason: err.reason || 'unreachable', message: err.message };
+          report.error = { action: action.label, reason: err.reason || 'unreachable', message: err.message, detail: err.detail || null };
           break;
         }
         if (err?.status >= 400 && err?.status < 500) {

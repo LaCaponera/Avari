@@ -3,21 +3,41 @@ import { API_URL } from './config';
 
 // status 0 = the request never got an answer. `reason` says which kind:
 //   'offline'     the phone itself has no connection (NetInfo)
-//   'unreachable' the phone is online but the Avari server did not answer
-//                 (server off, wrong address in EXPO_PUBLIC_API_URL, firewall, timeout)
+//   'unreachable' the phone is online but the Avari server does not answer at all
+//                 (server off, wrong address in EXPO_PUBLIC_API_URL, firewall)
+//   'slow'        the server answers, but this request ran out of time
+//   'failed'      the server answers, but this request never got through
+//                 (for uploads: usually the photo file on the phone)
 export class ApiError extends Error {
   constructor(status, body, reason = null) {
     super(
       body?.error ||
         (status === 0
-          ? reason === 'offline'
-            ? 'El teléfono no tiene conexión.'
-            : 'El servidor de Avari no responde.'
+          ? {
+              offline: 'El teléfono no tiene conexión.',
+              slow: 'El servidor responde, pero este envío tardó demasiado.',
+              failed: 'El servidor responde, pero este envío no llegó.',
+            }[reason] || 'El servidor de Avari no responde.'
           : 'Ocurrió un error.'),
     );
     this.status = status;
     this.body = body;
     this.reason = status === 0 ? reason || 'unreachable' : null;
+    this.detail = null; // the platform's own error text, for diagnosis
+  }
+}
+
+// After a request fails: is the server up at all? (4 s, no auth, tiny.)
+async function serverAnswers() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(`${API_URL}/api/health`, { signal: controller.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -57,7 +77,12 @@ async function request(path, { method = 'GET', json, formData, timeoutMs = 30000
     res = await fetch(`${API_URL}/api${path}`, { method, headers, body, signal: controller.signal });
   } catch (err) {
     if (signal?.aborted) throw err;
-    throw new ApiError(0, null, isOnline() ? 'unreachable' : 'offline');
+    const timedOut = controller.signal.aborted;
+    let reason = 'offline';
+    if (isOnline()) reason = (await serverAnswers()) ? (timedOut ? 'slow' : 'failed') : 'unreachable';
+    const error = new ApiError(0, null, reason);
+    error.detail = timedOut ? `sin respuesta en ${Math.round(timeoutMs / 1000)} s` : String(err?.message || err);
+    throw error;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
