@@ -3,8 +3,9 @@
 //
 // perform() tries the server first. If there is no connection it stores the
 // action in the encrypted outbox and returns { queued: true }; the action is
-// sent automatically when the phone reconnects or the app comes back to the
-// foreground.
+// sent automatically when the phone reconnects, when the app comes back to
+// the foreground, and every 30 s while something waits (the phone can be
+// online while the server is not: it must not wait for a reconnect event).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { execute } from '../data/actions';
@@ -15,6 +16,7 @@ import { isNetworkError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
 const SyncContext = createContext(null);
+const RETRY_MS = 30000;
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function SyncProvider({ children }) {
@@ -89,6 +91,13 @@ export function SyncProvider({ children }) {
     },
     [queue],
   );
+
+  const waiting = pending.length > 0;
+  useEffect(() => {
+    if (!token || !waiting || !online) return undefined;
+    const timer = setInterval(flush, RETRY_MS);
+    return () => clearInterval(timer); // constitution 4: no timer outlives its owner
+  }, [token, waiting, online, flush]);
 
   const value = useMemo(() => ({ online, pending, syncing, revision, perform, queue, flush }), [online, pending, syncing, revision, perform, queue, flush]);
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

@@ -16,7 +16,8 @@ export const PHOTO_STEPS = [
   { label: 'detalle', title: 'Detalle', tip: 'Tela, botones o algún desgaste que convenga mostrar.' },
 ];
 
-export function GuidedCamera({ visible, max = 6, startWith = 0, onDone, onClose }) {
+// retake: a label ('frente', 'espalda'...) to shoot one photo again, alone.
+export function GuidedCamera({ visible, max = 6, startWith = 0, retake = null, onDone, onClose }) {
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef(null);
   const [ready, setReady] = useState(false);
@@ -25,8 +26,10 @@ export function GuidedCamera({ visible, max = 6, startWith = 0, onDone, onClose 
   const [torch, setTorch] = useState(false);
   const { width, height } = useWindowDimensions();
 
-  const step = PHOTO_STEPS[Math.min(startWith + shots.length, PHOTO_STEPS.length - 1)];
-  const full = shots.length >= max;
+  const retakeStep = retake ? PHOTO_STEPS.find((s) => s.label === retake) || { label: retake, title: 'Otra vez', tip: 'Mismo encuadre que las demás.' } : null;
+  const step = retakeStep || PHOTO_STEPS[Math.min(startWith + shots.length, PHOTO_STEPS.length - 1)];
+  const limit = retake ? 1 : max;
+  const full = shots.length >= limit;
   // The preview is 3:4, like the photo the sensor takes, so what you see is
   // what gets uploaded. The 4:5 frame inside it is what the website shows.
   const boxW = Math.min(width, (height - 260) * 0.75);
@@ -54,7 +57,7 @@ export function GuidedCamera({ visible, max = 6, startWith = 0, onDone, onClose 
       const next = [...shots, { uri: pic.uri, width: pic.width, height: pic.height, mimeType: 'image/jpeg', label: step.label }];
       setShots(next);
       // The three main photos done: offer to finish, but allow detail shots.
-      if (next.length >= max) finish(next);
+      if (next.length >= limit) finish(next);
     } catch {
       haptics.warning();
     } finally {
@@ -85,7 +88,13 @@ export function GuidedCamera({ visible, max = 6, startWith = 0, onDone, onClose 
     body = (
       <>
         <View style={styles.stepBar}>
-          {PHOTO_STEPS.slice(0, 3).map((s, i) => {
+          {retakeStep && (
+            <View style={[styles.stepPill, styles.stepNow]}>
+              <Ionicons name="refresh" size={13} color={colors.ink} />
+              <Text style={[styles.stepText, { color: colors.ink }]}>Repetir: {retakeStep.title}</Text>
+            </View>
+          )}
+          {!retakeStep && PHOTO_STEPS.slice(0, 3).map((s, i) => {
             const done = i < startWith + shots.length;
             const now = i === startWith + shots.length;
             return (
@@ -121,7 +130,7 @@ export function GuidedCamera({ visible, max = 6, startWith = 0, onDone, onClose 
 
         <Text style={styles.tip} accessibilityLiveRegion="polite">
           <Text style={{ fontFamily: fonts.serif, fontSize: 18 }}>{full ? 'Listo' : step.title}</Text>
-          {full ? `  ·  ${max} fotos es el máximo` : `  ·  ${step.tip}`}
+          {full ? `  ·  ${limit} fotos es el máximo` : `  ·  ${step.tip}`}
         </Text>
 
         <View style={styles.controls}>

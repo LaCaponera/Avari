@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GuidedCamera } from '../../components/GuidedCamera';
+import { PhotoReview } from '../../components/PhotoReview';
 import { usePrompt } from '../../components/PromptModal';
 import { QueuedTag, StateBanner } from '../../components/status';
 import { Button, Chip, Skeleton, StatusBadge } from '../../components/ui';
@@ -32,6 +33,8 @@ export default function ItemScreen() {
   const [offerDays, setOfferDays] = useState(7); // transient choice on this screen
   const [camera, setCamera] = useState(false);
   const [shown, setShown] = useState(0); // photo on display
+  const [review, setReview] = useState(null); // index in the full-screen review
+  const [retake, setRetake] = useState(null); // photo being shot again
   const item = vm.item;
 
   if (!vm.valid) {
@@ -155,16 +158,6 @@ export default function ItemScreen() {
 
   // ---- photos
   const current = vm.photos[Math.min(shown, vm.photos.length - 1)] || vm.photos[0];
-  function photoMenu(p, i) {
-    if (!p.id) return; // garment from before the gallery: only the cover, nothing to manage
-    Alert.alert(i === 0 ? 'Portada' : `Foto ${i + 1}`, vm.online ? undefined : 'Necesitás conexión para cambiar las fotos.', [
-      ...(i > 0 ? [{ text: 'Usar de portada', onPress: () => act(() => vm.makeCover(p.id)).then(() => setShown(0)) }] : []),
-      ...(vm.photos.length > 1
-        ? [{ text: 'Quitar foto', style: 'destructive', onPress: () => act(() => vm.removePhoto(p.id)).then(() => setShown(0)) }]
-        : []),
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
-  }
   async function addFromLibrary() {
     try {
       const r = await vm.addFromLibrary();
@@ -209,7 +202,7 @@ export default function ItemScreen() {
         </View>
       )}
 
-      <Pressable onLongPress={() => photoMenu(current, vm.photos.indexOf(current))} accessibilityHint="Mantené presionado para opciones">
+      <Pressable onPress={() => setReview(Math.max(vm.photos.indexOf(current), 0))} accessibilityHint="Abre todas las fotos">
         <Image source={{ uri: current?.large || item.photo.large }} style={[styles.photo, photoStyle]} />
         {vm.busy === 'photos' && <View style={styles.photoBusy}><Text style={styles.photoBusyText}>Subiendo…</Text></View>}
       </Pressable>
@@ -218,7 +211,7 @@ export default function ItemScreen() {
           <Pressable
             key={p.id || 'cover'}
             onPress={() => setShown(i)}
-            onLongPress={() => photoMenu(p, i)}
+            onLongPress={() => setReview(i)}
             accessibilityLabel={`${i === 0 ? 'Portada' : `Foto ${i + 1}`}${p.labelText ? `, ${p.labelText}` : ''}. Mantené presionado para opciones`}
           >
             <Image source={{ uri: p.card }} style={[styles.thumb, p === current && styles.thumbOn]} />
@@ -230,7 +223,7 @@ export default function ItemScreen() {
           </Pressable>
         )}
       </ScrollView>
-      <Text style={styles.help}>Tocá una miniatura para verla · mantené presionado para portada o quitar.</Text>
+      <Text style={styles.help}>Tocá la foto grande para verlas todas, elegir portada, repetir o quitar.</Text>
       <GuidedCamera
         visible={camera}
         max={vm.roomForPhotos}
@@ -239,6 +232,48 @@ export default function ItemScreen() {
         onDone={(shots) => {
           setCamera(false);
           act(() => vm.addShots(shots));
+        }}
+      />
+      <PhotoReview
+        visible={review !== null}
+        start={review ?? 0}
+        title={item.ref}
+        busy={vm.busy === 'photos'}
+        canRemove={vm.online}
+        photos={vm.photos.map((p, i) => ({ key: String(p.id ?? `cover-${i}`), uri: p.large, label: p.label }))}
+        onClose={() => setReview(null)}
+        onMakeCover={(i) => {
+          const p = vm.photos[i];
+          if (!vm.online) return Alert.alert('Sin conexión', 'Necesitás conexión para cambiar la portada.');
+          if (p?.id) act(() => vm.makeCover(p.id)).then(() => setShown(0));
+        }}
+        onRetake={
+          vm.photos.every((p) => p.id)
+            ? (i) => {
+                if (!vm.online) return Alert.alert('Sin conexión', 'Necesitás conexión para cambiar las fotos.');
+                setReview(null);
+                setTimeout(() => setRetake(i), 350);
+              }
+            : undefined
+        }
+        onRemove={(i) => {
+          const p = vm.photos[i];
+          if (p?.id) act(() => vm.removePhoto(p.id)).then(() => setShown(0));
+        }}
+      />
+      <GuidedCamera
+        visible={retake !== null}
+        retake={retake !== null ? vm.photos[retake]?.label || (retake === 0 ? 'frente' : 'detalle') : null}
+        onClose={() => {
+          const i = retake;
+          setRetake(null);
+          setTimeout(() => setReview(i), 350);
+        }}
+        onDone={(shots) => {
+          const i = retake;
+          const old = vm.photos[i];
+          setRetake(null);
+          if (shots[0] && old) act(() => vm.replacePhoto(old, shots[0], i === 0)).then(() => setTimeout(() => setReview(i), 350));
         }}
       />
 

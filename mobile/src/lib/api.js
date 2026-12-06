@@ -1,15 +1,26 @@
 import { isOnline } from '../data/network';
 import { API_URL } from './config';
 
+// status 0 = the request never got an answer. `reason` says which kind:
+//   'offline'     the phone itself has no connection (NetInfo)
+//   'unreachable' the phone is online but the Avari server did not answer
+//                 (server off, wrong address in EXPO_PUBLIC_API_URL, firewall, timeout)
 export class ApiError extends Error {
-  constructor(status, body) {
-    super(body?.error || (status === 0 ? 'No hay conexión con el servidor de Avari.' : 'Ocurrió un error.'));
+  constructor(status, body, reason = null) {
+    super(
+      body?.error ||
+        (status === 0
+          ? reason === 'offline'
+            ? 'El teléfono no tiene conexión.'
+            : 'El servidor de Avari no responde.'
+          : 'Ocurrió un error.'),
+    );
     this.status = status;
     this.body = body;
+    this.reason = status === 0 ? reason || 'unreachable' : null;
   }
 }
 
-// status 0 = the request never got an answer (no signal, server unreachable, timeout).
 export const isNetworkError = (err) => err instanceof ApiError && err.status === 0;
 
 let authToken = null;
@@ -26,7 +37,7 @@ export function setUnauthorizedHandler(handler) {
 // The only place in the app that talks HTTP. Screens never call it directly:
 // they go through a ViewModel (src/viewmodels).
 async function request(path, { method = 'GET', json, formData, timeoutMs = 30000, signal } = {}) {
-  if (!isOnline()) throw new ApiError(0, null); // fail fast instead of waiting for a timeout
+  if (!isOnline()) throw new ApiError(0, null, 'offline'); // fail fast instead of waiting for a timeout
   const headers = { Accept: 'application/json' };
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
   let body;
@@ -46,7 +57,7 @@ async function request(path, { method = 'GET', json, formData, timeoutMs = 30000
     res = await fetch(`${API_URL}/api${path}`, { method, headers, body, signal: controller.signal });
   } catch (err) {
     if (signal?.aborted) throw err;
-    throw new ApiError(0, null);
+    throw new ApiError(0, null, isOnline() ? 'unreachable' : 'offline');
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);

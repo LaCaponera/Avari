@@ -75,6 +75,8 @@ export function useNewItemViewModel() {
   const addPhotos = (list) => setPhotos((p) => [...p, ...list].slice(0, maxPhotos));
   const removePhoto = (i) => setPhotos((p) => p.filter((_, k) => k !== i));
   const makeCover = (i) => setPhotos((p) => [p[i], ...p.filter((_, k) => k !== i)]);
+  // A retaken photo keeps its place and its label (front stays front).
+  const replacePhoto = (i, shot) => setPhotos((p) => p.map((old, k) => (k === i ? { ...shot, label: old.label ?? shot.label } : old)));
 
   const set = (name) => (value) => setForm((f) => ({ ...f, [name]: name === 'priceCordobas' ? value.replace(/\D/g, '') : value }));
 
@@ -132,6 +134,7 @@ export function useNewItemViewModel() {
     if (costMode === 'piece' && parseAmount(cost) !== null) fields.costCordobas = String(parseAmount(cost));
     if (costMode === 'bale' && purchaseId) fields.purchaseId = purchaseId;
     const clientRequestId = draftId.current;
+    let reason = online ? null : 'offline';
     try {
       if (online) {
         const data = new FormData();
@@ -150,7 +153,7 @@ export function useNewItemViewModel() {
           return { status: 'published', item };
         } catch (err) {
           if (!isNetworkError(err)) throw err; // a real error: the draft stays on screen
-          // the signal dropped mid-upload: fall through and queue it
+          reason = err.reason; // no answer: fall through and queue it
         }
       }
       // Camera files live in a cache the OS may clear: copy each one first.
@@ -162,7 +165,7 @@ export function useNewItemViewModel() {
       haptics.success();
       await rememberLast();
       reset();
-      return { status: 'queued' };
+      return { status: 'queued', reason: reason || 'offline' };
     } finally {
       setBusy(false);
     }
@@ -174,6 +177,7 @@ export function useNewItemViewModel() {
     addPhotos,
     removePhoto,
     makeCover,
+    replacePhoto,
     pickFromLibrary,
     canRepeat: Boolean(last),
     repeatLast,

@@ -93,6 +93,21 @@ export function useItemViewModel(id) {
       return 'ok';
     },
     removePhoto: (photoId) => online_('photos', () => api.removePhoto(item.id, photoId)),
+    // Retake = upload the new one, give it the old one's place as cover if it
+    // was the cover, then remove the old one. Old one stays if anything fails.
+    replacePhoto: (old, shot, wasCover) =>
+      online_('photos', async () => {
+        const before = new Set(photos.map((p) => p.id));
+        const data = new FormData();
+        data.append('photo', { uri: shot.uri, name: 'prenda.jpg', type: shot.mimeType || 'image/jpeg' });
+        if (old.label || shot.label) data.append('label', old.label || shot.label);
+        let { item: next } = await api.addPhoto(item.id, data);
+        const added = next.photos.find((p) => !before.has(p.id));
+        if (added && wasCover) next = (await api.setCover(item.id, added.id)).item;
+        if (old.id) next = (await api.removePhoto(item.id, old.id)).item;
+        haptics.success();
+        return { item: next };
+      }),
     makeCover: (photoId) => online_('photos', () => api.setCover(item.id, photoId)),
     setCondition: (condition) =>
       run('condition', 'updateCondition', { itemId: item.id, condition }, `Estado de ${item.ref}`, (i) => ({

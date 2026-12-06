@@ -5,7 +5,9 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { GuidedCamera } from '../../components/GuidedCamera';
+import { PhotoReview } from '../../components/PhotoReview';
 import { Button, Chip } from '../../components/ui';
+import { API_URL } from '../../lib/config';
 import { colors, type } from '../../lib/theme';
 import { GARMENTS, SIZES, useNewItemViewModel } from '../../viewmodels/useNewItemViewModel';
 
@@ -15,6 +17,8 @@ export default function NewItemScreen() {
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
   const [camera, setCamera] = useState(false);
+  const [review, setReview] = useState(null); // index shown in the photo review, or null
+  const [retake, setRetake] = useState(null); // index being shot again, or null
 
   async function pickLibrary() {
     const r = await vm.pickFromLibrary();
@@ -22,20 +26,19 @@ export default function NewItemScreen() {
     if (r === 'full') Alert.alert('Ya tenés todas', `Cada prenda lleva hasta ${vm.maxPhotos} fotos.`);
   }
 
-  function photoMenu(i) {
-    Alert.alert(`Foto ${i + 1}`, i === 0 ? 'Es la portada: la que se ve en el catálogo.' : undefined, [
-      ...(i > 0 ? [{ text: 'Usar de portada', onPress: () => vm.makeCover(i) }] : []),
-      { text: 'Quitar', style: 'destructive', onPress: () => vm.removePhoto(i) },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
-  }
+  const photoMenu = (i) => setReview(i);
 
   async function publish() {
     try {
       const r = await vm.publish();
       if (!r) return;
-      if (r.status === 'queued') {
-        Alert.alert('Guardada sin conexión', 'La prenda y su foto quedaron guardadas en el teléfono. Se publicará en la web sola cuando vuelva la señal.');
+      if (r.status === 'queued' && r.reason === 'unreachable') {
+        Alert.alert(
+          'Guardada en el teléfono',
+          `Tu teléfono tiene internet, pero el servidor de Avari no respondió (${API_URL}).\n\nLa prenda y sus fotos no se pierden: se suben solas apenas el servidor responda. Si estás probando en casa, revisá que la API esté encendida en la PC y en la misma red Wi-Fi.`,
+        );
+      } else if (r.status === 'queued') {
+        Alert.alert('Guardada sin conexión', 'La prenda y sus fotos quedaron guardadas en el teléfono. Se publicará en la web sola cuando vuelva la señal.');
       } else {
         router.push({ pathname: '/item/[id]', params: { id: String(r.item.id), created: '1' } });
       }
@@ -61,15 +64,23 @@ export default function NewItemScreen() {
         )}
         {vm.photos.length ? (
           <>
-            <Pressable onPress={() => photoMenu(0)} accessibilityLabel="Portada. Tocá para opciones">
+            <Pressable onPress={() => photoMenu(0)} accessibilityLabel="Portada. Tocá para ver todas las fotos">
               <Image source={{ uri: vm.photos[0].uri }} style={[styles.preview, photoSize]} />
-              <Text style={styles.coverTag}>Portada</Text>
+              <View style={styles.coverTag}>
+                <Ionicons name="star" size={12} color={colors.brandInk} />
+                <Text style={styles.coverTagText}>Portada</Text>
+              </View>
+              <View style={styles.seeAll}>
+                <Ionicons name="expand-outline" size={14} color={colors.paper} />
+                <Text style={styles.seeAllText}>Ver las {vm.photos.length}</Text>
+              </View>
             </Pressable>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
               {vm.photos.map((p, i) => (
-                <Pressable key={p.uri} onPress={() => photoMenu(i)} accessibilityLabel={`Foto ${i + 1}${p.label ? `, ${p.label}` : ''}. Tocá para opciones`}>
+                <Pressable key={p.uri} onPress={() => photoMenu(i)} accessibilityLabel={`Foto ${i + 1}${p.label ? `, ${p.label}` : ''}${i === 0 ? ', portada' : ''}. Tocá para verla`}>
                   <Image source={{ uri: p.uri }} style={[styles.thumb, i === 0 && styles.thumbCover]} />
-                  {p.label && <Text style={styles.thumbLabel}>{p.label}</Text>}
+                  {i === 0 && <Ionicons name="star" size={12} color={colors.brandInk} style={styles.thumbStar} />}
+                  <Text style={styles.thumbLabel}>{i === 0 ? 'portada' : p.label || `foto ${i + 1}`}</Text>
                 </Pressable>
               ))}
               {vm.photos.length < vm.maxPhotos && (
@@ -84,7 +95,7 @@ export default function NewItemScreen() {
               )}
             </ScrollView>
             <Text style={styles.previewHint}>
-              {vm.photos.length}/{vm.maxPhotos} fotos · se recortan a 4:5 para la web e Instagram
+              Tocá una foto para verla, repetirla o elegir la portada · {vm.photos.length}/{vm.maxPhotos}
             </Text>
           </>
         ) : (
@@ -104,6 +115,38 @@ export default function NewItemScreen() {
           onDone={(shots) => {
             setCamera(false);
             vm.addPhotos(shots);
+            // Straight to the review: see every photo before going on.
+            if (shots.length) setTimeout(() => setReview(Math.max(vm.photos.length, 0)), 350);
+          }}
+        />
+        <GuidedCamera
+          visible={retake !== null}
+          retake={retake !== null ? vm.photos[retake]?.label || (retake === 0 ? 'frente' : 'detalle') : null}
+          onClose={() => {
+            const i = retake;
+            setRetake(null);
+            setTimeout(() => setReview(i), 350);
+          }}
+          onDone={(shots) => {
+            const i = retake;
+            setRetake(null);
+            if (shots[0]) vm.replacePhoto(i, shots[0]);
+            setTimeout(() => setReview(i), 350);
+          }}
+        />
+        <PhotoReview
+          visible={review !== null}
+          start={review ?? 0}
+          photos={vm.photos.map((p) => ({ key: p.uri, uri: p.uri, label: p.label }))}
+          onClose={() => setReview(null)}
+          onMakeCover={(i) => vm.makeCover(i)}
+          onRetake={(i) => {
+            setReview(null);
+            setTimeout(() => setRetake(i), 350); // one modal at a time (iOS)
+          }}
+          onRemove={(i) => {
+            vm.removePhoto(i);
+            if (vm.photos.length <= 1) setReview(null);
           }}
         />
 
@@ -230,7 +273,11 @@ const styles = StyleSheet.create({
   photoBoxTitle: { ...type.title, textAlign: 'center' },
   photoBoxText: { color: colors.muted, textAlign: 'center', fontSize: 15, lineHeight: 21, marginBottom: 8 },
   preview: { width: '100%', aspectRatio: 4 / 5, borderRadius: 16, backgroundColor: colors.paper2 },
-  coverTag: { position: 'absolute', top: 12, left: 12, backgroundColor: colors.brand, color: colors.brandInk, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, fontWeight: '700', overflow: 'hidden' },
+  coverTag: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.brand, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  coverTagText: { color: colors.brandInk, fontSize: 12, fontWeight: '700' },
+  seeAll: { position: 'absolute', bottom: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(30,28,26,0.72)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  seeAllText: { color: colors.paper, fontSize: 13, fontWeight: '600' },
+  thumbStar: { position: 'absolute', top: 4, left: 4 },
   strip: { gap: 8, paddingVertical: 10 },
   thumb: { width: 60, height: 75, borderRadius: 8, backgroundColor: colors.paper2 },
   thumbCover: { borderWidth: 2, borderColor: colors.ink },
