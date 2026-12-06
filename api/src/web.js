@@ -152,8 +152,24 @@ function defaultMeta(template, origin, reqPath) {
 // --- mount ---------------------------------------------------------------------
 
 export function mountWeb(app, dist) {
-  if (!existsSync(path.join(dist, 'index.html'))) return;
-  const template = readFileSync(path.join(dist, 'index.html'), 'utf8');
+  const indexFile = path.join(dist, 'index.html');
+  if (!existsSync(indexFile)) return;
+  // Re-read the page shell when a new build replaces it (cheap stat), so
+  // `npm run build:web` takes effect without restarting the API.
+  let template = readFileSync(indexFile, 'utf8');
+  let builtAt = statSync(indexFile).mtimeMs;
+  const currentTemplate = () => {
+    try {
+      const m = statSync(indexFile).mtimeMs;
+      if (m !== builtAt) {
+        template = readFileSync(indexFile, 'utf8');
+        builtAt = m;
+      }
+    } catch {
+      // build in progress: keep the last good shell
+    }
+    return template;
+  };
 
   app.use(precompressed(dist));
   app.use(
@@ -165,6 +181,7 @@ export function mountWeb(app, dist) {
 
   app.get(/^\/(?!api\/|uploads\/).*/, async (req, res, next) => {
     try {
+      const template = currentTemplate();
       const origin = originFor(req);
       const match = req.path.match(ITEM_ROUTE);
       const meta = (match && (await itemMeta(match[1], origin))) || defaultMeta(template, origin, req.path);
