@@ -1,7 +1,8 @@
 // Visual side of the state machine. Screens render <StateBanner state={vm} />
 // and never decide by themselves what "offline" or "error" looks like.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { API_URL } from '../lib/config';
 import { colors } from '../lib/theme';
 import { Status } from '../viewmodels/remoteState';
 import { useSync } from '../viewmodels/SyncProvider';
@@ -47,8 +48,24 @@ export function StateBanner({ state, onRetry, skeleton }) {
 }
 
 // App-wide strip: outbox waiting / syncing. Lives above the tabs.
+// Explains, in plain words, why a pending change did not go through.
+function describe(error) {
+  if (!error) return null;
+  if (error.reason === 'offline') return 'El teléfono no tiene conexión.';
+  if (error.reason === 'unreachable') return `El servidor de Avari no respondió (${API_URL}).`;
+  if (error.status) return `El servidor respondió con un error (${error.status}): ${error.message}`;
+  return error.message;
+}
+
 export function SyncStrip() {
-  const { online, pending, syncing, flush } = useSync();
+  const { online, pending, syncing, flush, lastError } = useSync();
+  async function retry() {
+    const report = await flush();
+    const why = describe(report?.error);
+    if (why) {
+      Alert.alert('No se pudo enviar', `${report.error.action ? `«${report.error.action}»\n\n` : ''}${why}\n\nEl cambio sigue guardado en el teléfono y se reintenta solo cada 30 segundos.`);
+    }
+  }
   if (!pending.length && online) return null;
   const n = pending.length;
   let text;
@@ -57,10 +74,11 @@ export function SyncStrip() {
   else text = `${n} cambio${n === 1 ? '' : 's'} pendiente${n === 1 ? '' : 's'}`;
   return (
     <View style={[styles.strip, !online && styles.stripOffline]} accessibilityLiveRegion="polite">
-      <Text style={styles.stripText} onPress={online && !syncing ? flush : undefined}>
+      <Text style={styles.stripText} onPress={online && !syncing ? retry : undefined} accessibilityRole={online && !syncing ? 'button' : undefined}>
         {text}
         {online && !syncing && n ? ' · tocá para reintentar' : ''}
       </Text>
+      {online && !syncing && lastError && <Text style={styles.stripWhy}>{describe(lastError)}</Text>}
     </View>
   );
 }
@@ -96,6 +114,7 @@ const styles = StyleSheet.create({
   strip: { backgroundColor: colors.reserved, paddingVertical: 6, paddingHorizontal: 12 },
   stripOffline: { backgroundColor: colors.ink },
   stripText: { color: '#fff', fontSize: 13, textAlign: 'center', fontWeight: '600' },
+  stripWhy: { color: '#fff', opacity: 0.85, fontSize: 12, textAlign: 'center', marginTop: 2 },
   shield: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', zIndex: 999 },
   shieldText: { color: colors.brandInk, fontSize: 40, fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }) },
   queued: { fontSize: 12, color: colors.reserved, fontWeight: '700' },

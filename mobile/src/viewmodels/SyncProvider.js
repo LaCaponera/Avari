@@ -32,14 +32,16 @@ export function SyncProvider({ children }) {
     setPending(await store.pending());
   }, []);
 
+  const [lastError, setLastError] = useState(null); // why the last sync stopped
   const flush = useCallback(async () => {
-    if (!token) return;
+    if (!token) return null;
     const store = await openLocalStore();
     syncRef.current ||= createSync({ storage: store, execute, isNetworkError });
-    if (!(await store.pending()).length) return;
+    if (!(await store.pending()).length) return null;
     setSyncing(true);
     try {
       const report = await syncRef.current.flush();
+      setLastError(report.error || null);
       if (report.rejected.length) {
         Alert.alert(
           'Algunos cambios no se aplicaron',
@@ -47,6 +49,12 @@ export function SyncProvider({ children }) {
         );
       }
       if (report.sent || report.rejected.length) setRevision((r) => r + 1);
+      return report;
+    } catch (err) {
+      // A bug in an executor must not leave the outbox stuck in silence.
+      const report = { error: { message: err?.message || String(err) } };
+      setLastError(report.error);
+      return report;
     } finally {
       setSyncing(false);
       refreshPending();
@@ -99,7 +107,7 @@ export function SyncProvider({ children }) {
     return () => clearInterval(timer); // constitution 4: no timer outlives its owner
   }, [token, waiting, online, flush]);
 
-  const value = useMemo(() => ({ online, pending, syncing, revision, perform, queue, flush }), [online, pending, syncing, revision, perform, queue, flush]);
+  const value = useMemo(() => ({ online, pending, syncing, revision, lastError, perform, queue, flush }), [online, pending, syncing, revision, lastError, perform, queue, flush]);
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }
 

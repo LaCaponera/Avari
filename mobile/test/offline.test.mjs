@@ -109,6 +109,18 @@ describe('outbox sync', () => {
     const r = await sync.flush();
     assert.equal(r.stoppedBy, 'offline');
     assert.equal(r.left, 2);
+    assert.ok(r.error, 'the report says why it stopped, so the app can tell the owner');
+  });
+
+  test('a 5xx keeps the action and reports the status and message', async () => {
+    const storage = await setup(['createItem']);
+    const execute = async () => {
+      throw Object.assign(new Error('Ocurrió un error.'), { status: 500 });
+    };
+    const r = await createSync({ storage, execute, isNetworkError: (e) => e.status === 0 }).flush();
+    assert.equal(r.stoppedBy, 'server');
+    assert.equal(r.left, 1);
+    assert.equal(r.error.status, 500);
   });
 
   test('a 409 conflict drops that action, reports it, and continues', async () => {
