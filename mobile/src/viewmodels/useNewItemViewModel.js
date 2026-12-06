@@ -13,6 +13,7 @@ import { CONDITIONS } from '../lib/theme';
 import { useSummary } from '../lib/summary';
 import { usePurchasesViewModel } from './usePurchasesViewModel';
 import { useSync } from './SyncProvider';
+import { photoPart } from '../lib/photoPart';
 
 export const GARMENTS = ['Camisa', 'Camiseta', 'Blusa', 'Pantalón', 'Short', 'Vestido', 'Falda', 'Chaqueta', 'Sudadera', 'Zapatos'];
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -138,8 +139,8 @@ export function useNewItemViewModel() {
     try {
       if (online) {
         const data = new FormData();
-        data.append('photo', { uri: cover.uri, name: 'prenda.jpg', type: cover.mimeType || 'image/jpeg' });
-        extras.forEach((p, i) => data.append('photos', { uri: p.uri, name: `prenda-${i + 2}.jpg`, type: p.mimeType || 'image/jpeg' }));
+        data.append('photo', photoPart(cover.uri, 'prenda.jpg', cover.mimeType));
+        extras.forEach((p, i) => data.append('photos', photoPart(p.uri, `prenda-${i + 2}.jpg`, p.mimeType)));
         if (extras.length) data.append('photoLabels', extraLabels);
         Object.entries(fields).forEach(([k, v]) => data.append(k, v));
         data.append('clientRequestId', clientRequestId);

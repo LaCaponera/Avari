@@ -27,6 +27,14 @@ test('only lib/api.js calls fetch to the API', () => {
   assert.deepEqual(callers.map((f) => f.slice(root.length)), ['lib/api.js']);
 });
 
+// Expo's fetch (SDK 52+) rejects React Native's { uri, name, type } parts with
+// "Unsupported FormDataPart implementation": photos must go through photoPart().
+test('photos are sent as expo-file-system files, never as { uri } form parts', () => {
+  for (const file of files(root)) {
+    assert.doesNotMatch(read(file), /\.append\([^)]*\{\s*uri\s*:/, `${file} appends a { uri } part`);
+  }
+});
+
 test('nothing sensitive goes to AsyncStorage or console logs', () => {
   for (const file of files(root)) {
     const src = read(file);

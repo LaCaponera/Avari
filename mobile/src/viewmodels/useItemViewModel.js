@@ -9,6 +9,7 @@ import { useSummary } from '../lib/summary';
 import { isValidItemId } from './itemId';
 import { useSync } from './SyncProvider';
 import { useResource } from './useResource';
+import { photoPart } from '../lib/photoPart';
 
 
 export function useItemViewModel(id) {
@@ -57,7 +58,7 @@ export function useItemViewModel(id) {
     let item_ = null;
     for (const p of list) {
       const data = new FormData();
-      data.append('photo', { uri: p.uri, name: 'prenda.jpg', type: p.mimeType || 'image/jpeg' });
+      data.append('photo', photoPart(p.uri, 'prenda.jpg', p.mimeType));
       if (p.label) data.append('label', p.label);
       item_ = (await api.addPhoto(item.id, data)).item;
       resource.patch(() => item_);
@@ -99,7 +100,7 @@ export function useItemViewModel(id) {
       online_('photos', async () => {
         const before = new Set(photos.map((p) => p.id));
         const data = new FormData();
-        data.append('photo', { uri: shot.uri, name: 'prenda.jpg', type: shot.mimeType || 'image/jpeg' });
+        data.append('photo', photoPart(shot.uri, 'prenda.jpg', shot.mimeType));
         if (old.label || shot.label) data.append('label', old.label || shot.label);
         let { item: next } = await api.addPhoto(item.id, data);
         const added = next.photos.find((p) => !before.has(p.id));

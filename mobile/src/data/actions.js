@@ -2,6 +2,7 @@
 // The outbox stores { kind, payload }; this table turns it back into a call.
 import { Directory, File, Paths } from 'expo-file-system';
 import { api } from '../lib/api';
+import { photoPart } from '../lib/photoPart';
 
 export const executors = {
   confirmOrder: ({ orderId, finalPriceCordobas }) => api.confirmOrder(orderId, finalPriceCordobas),
@@ -28,8 +29,8 @@ export const executors = {
     }
     const [cover, ...extras] = list;
     const data = new FormData();
-    data.append('photo', { uri: cover.path, name: 'prenda.jpg', type: cover.mimeType || 'image/jpeg' });
-    extras.forEach((p, i) => data.append('photos', { uri: p.path, name: `prenda-${i + 2}.jpg`, type: p.mimeType || 'image/jpeg' }));
+    data.append('photo', photoPart(cover.path, 'prenda.jpg', cover.mimeType));
+    extras.forEach((p, i) => data.append('photos', photoPart(p.path, `prenda-${i + 2}.jpg`, p.mimeType)));
     if (extras.length) data.append('photoLabels', extras.map((p) => p.label || '').join(','));
     Object.entries(fields).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && data.append(k, String(v)));
     data.append('clientRequestId', clientRequestId);
