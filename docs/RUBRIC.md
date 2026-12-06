@@ -11,8 +11,8 @@ Legend: ✅ done and verified · 🟡 done, needs your action/verification on a 
 Run everything:
 
 ```bash
-cd api && npm test && npm run redteam && npm audit     # 77 tests · 23/23 attacks blocked · 0 vulns
-cd mobile && npm test                                   # 29 tests
+cd api && npm test && npm run redteam && npm audit     # 94 tests · 23/23 attacks blocked · 0 vulns
+cd mobile && npm test                                   # 32 tests
 ```
 
 ---
@@ -25,7 +25,7 @@ cd mobile && npm test                                   # 29 tests
 | Relational DB in 3NF with explicit FKs (§2) | 10 tables, every FK declared, CHECK constraints, partial unique index; derived values (bale share, active offer) computed, never stored | `api/db/migrations/001_schema.sql`, `003_finance_and_offers.sql`, `docs/DECISIONS.md` B1, G1 | ✅ |
 | Tenant isolation enforced by the schema | Composite FKs `(purchase_id, store_id)` → `purchases (id, store_id)` | `003_finance_and_offers.sql`; test inserts a cross-store row and expects `23503` | ✅ |
 | Atomic migration scripts (§6) | Numbered files, each in one transaction, tracked in `schema_migrations` | `api/src/db/migrate.js`, `npm run migrate` | ✅ |
-| Fully validated OpenAPI spec (§6) | OpenAPI 3.1, 27 paths / 35 operations, validated by swagger-parser; **every operation is exercised** and its responses checked against the schema | `docs/openapi.json`, `api/test/contract.test.js` | ✅ |
+| Fully validated OpenAPI spec (§6) | OpenAPI 3.1, 30 paths / 38 operations, validated by swagger-parser; **every operation is exercised** and its responses checked against the schema | `docs/openapi.json`, `api/test/contract.test.js` | ✅ |
 | Contract-first: spec before endpoints (§1) | Code↔spec route parity, response-schema validation, and a test that fails if any operation lacks a response check; rule in `CLAUDE.md` §1 | contract test (6 tests) | ✅ |
 | Parameterized queries only (§1, constitution 3) | `$1…$n` everywhere; constant SQL only | `api/src/repos/*.js`; red team #15 | ✅ |
 
@@ -50,7 +50,7 @@ cd mobile && npm test                                   # 29 tests
 | Rate limits (§4) | login per IP + per email, reserve, order lookup, global | red team #22, #23 | ✅ |
 | OWASP API Top 10 documented (§6) | Threat model + control table per category | `docs/security/SECURITY.md` | ✅ |
 | Red-team exploit logs (§6) | 23 attacks over HTTP (incl. reading/corrupting another store's finances); clean log + demo log with 2 defenses removed (3 exploits caught) | `api/scripts/redteam.mjs`, `docs/security/redteam/` | ✅ |
-| Dependency RFCs with `npm audit` (§5) | One RFC per package, incl. "why not custom middleware" | `docs/rfcs/` (0001–0006); `npm audit` = 0 | ✅ |
+| Dependency RFCs with `npm audit` (§5) | One RFC per package, incl. "why not custom middleware" | `docs/rfcs/` (0001–0007); `npm audit` = 0 | ✅ |
 | Root CLAUDE.md constitution (§3) | 4 mandated rules + DB, HTTP, RFC, done-definition | `CLAUDE.md` | ✅ |
 
 ### A4. Functional community solution — 20 %
