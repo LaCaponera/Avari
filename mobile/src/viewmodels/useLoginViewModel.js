@@ -3,7 +3,7 @@ import { useOnline } from '../data/network';
 import { useAuth } from '../lib/auth';
 
 export function useLoginViewModel() {
-  const { login } = useAuth();
+  const { login, expired } = useAuth();
   const online = useOnline();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,5 +28,5 @@ export function useLoginViewModel() {
     }
   }
 
-  return { email, setEmail, password, setPassword, error, loading, canSubmit, online, submit };
+  return { email, setEmail, password, setPassword, error, loading, canSubmit, online, submit, expired };
 }

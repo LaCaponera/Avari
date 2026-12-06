@@ -142,6 +142,17 @@ describe('outbox sync', () => {
     assert.equal(r.left, 1);
   });
 
+  test('an expired session (401) keeps the action for after the next login', async () => {
+    const storage = await setup(['createItem', 'sell']);
+    const execute = async () => {
+      throw Object.assign(new Error('Tu sesión venció.'), { status: 401 });
+    };
+    const r = await createSync({ storage, execute, isNetworkError: (e) => e.status === 0 }).flush();
+    assert.equal(r.stoppedBy, 'auth');
+    assert.equal(r.rejected.length, 0, 'nothing is thrown away');
+    assert.equal(r.left, 2);
+  });
+
   test('two flushes at once run the queue only once', async () => {
     const storage = await setup(['sell']);
     let calls = 0;

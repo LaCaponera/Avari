@@ -38,6 +38,11 @@ export default function LoginScreen() {
           returnKeyType="go"
           autoCapitalize="none"
         />
+        {vm.expired && !vm.error && (
+          <Text style={styles.notice} accessibilityRole="alert">
+            Tu sesión venció. Si tenías cambios sin enviar, siguen guardados: entrá con la misma cuenta y se envían solos.
+          </Text>
+        )}
         {vm.error && (
           <Text style={styles.error} accessibilityRole="alert">
             {vm.error}
@@ -58,5 +63,6 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.brandInk, opacity: 0.8, textAlign: 'center', marginBottom: 20 },
   input: { backgroundColor: colors.surface, borderRadius: 12, padding: 14, fontSize: 17, color: colors.ink },
   error: { color: '#ffd7d2', textAlign: 'center' },
+  notice: { color: colors.brandInk, textAlign: 'center', lineHeight: 20, opacity: 0.9 },
   server: { color: colors.brandInk, opacity: 0.5, textAlign: 'center', fontSize: 12, marginTop: 20 },
 });

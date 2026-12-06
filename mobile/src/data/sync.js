@@ -3,6 +3,8 @@
 //
 //   network error  → stop; try again on the next reconnect (keep the action)
 //   server 5xx     → stop; keep the action
+//   401            → the session expired: stop and KEEP the action; it is
+//                    sent after the owner logs in again with the same account
 //   server 4xx     → the action no longer makes sense (e.g. the order was
 //                    already cancelled from the web): drop it and report it
 //   success        → drop it
@@ -24,6 +26,11 @@ export function createSync({ storage, execute, isNetworkError }) {
         if (isNetworkError(err)) {
           report.stoppedBy = 'offline';
           report.error = { action: action.label, reason: err.reason || 'unreachable', message: err.message, detail: err.detail || null };
+          break;
+        }
+        if (err?.status === 401) {
+          report.stoppedBy = 'auth';
+          report.error = { action: action.label, status: 401, message: err.message };
           break;
         }
         if (err?.status >= 400 && err?.status < 500) {
