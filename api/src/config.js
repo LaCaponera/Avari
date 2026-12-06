@@ -43,7 +43,8 @@ export const config = {
   instagram: {
     userId: env.IG_USER_ID || '',
     accessToken: env.IG_ACCESS_TOKEN || '',
-    graphHost: env.IG_GRAPH_HOST || 'https://graph.instagram.com',
+    // New Meta apps (API setup with Unified login) use graph.facebook.com.
+    graphHost: (env.IG_GRAPH_HOST || 'https://graph.facebook.com').replace(/\/$/, ''),
     apiVersion: env.IG_API_VERSION || 'v27.0',
   },
 };

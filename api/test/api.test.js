@@ -345,4 +345,54 @@ describe('instagram publishing', () => {
     assert.ok(!calls.includes('POST IG1/media_publish'));
     assert.ok(!calls.includes('POST IG1/media'));
   });
+
+  test('a garment with several photos is published as one carousel, cover first', async () => {
+    config.instagram.userId = 'IG1';
+    config.instagram.accessToken = 'tok';
+    const photo = async (key) =>
+      (await db().query(`INSERT INTO photos (provider, key, url) VALUES ('local', $1, $2) RETURNING id`, [key, `https://example.com/${key}`])).rows[0].id;
+    const cover = await photo('front.jpg');
+    const { rows } = await db().query(
+      `INSERT INTO items (store_id, ref, garment, size, category_key, price_cordobas, photo_id)
+       VALUES (1, 'AV-901', 'Camisa', 'M', 'casual', 300, $1) RETURNING id`,
+      [cover],
+    );
+    const id = rows[0].id;
+    await db().query(`INSERT INTO item_photos (item_id, photo_id, position, label) VALUES ($1, $2, 1, 'espalda'), ($1, $3, 2, 'etiqueta')`, [
+      id,
+      await photo('back.jpg'),
+      await photo('tag.jpg'),
+    ]);
+
+    const children = [];
+    let carousel = null;
+    const calls = fakeGraph({
+      'POST IG1/media': (p) => {
+        if (p.get('media_type') === 'CAROUSEL') {
+          carousel = p;
+          return { id: 'CAR' };
+        }
+        assert.equal(p.get('is_carousel_item'), 'true');
+        assert.equal(p.get('caption'), null, 'children carry no caption');
+        children.push(p.get('image_url'));
+        return { id: `K${children.length}` };
+      },
+      'GET K1': () => ({ status_code: 'FINISHED' }),
+      'GET K2': () => ({ status_code: 'FINISHED' }),
+      'GET K3': () => ({ status_code: 'FINISHED' }),
+      'GET CAR': () => ({ status_code: 'FINISHED' }),
+      'POST IG1/media_publish': (p) => {
+        assert.equal(p.get('creation_id'), 'CAR');
+        return { id: 'M3' };
+      },
+      'GET M3': () => ({ permalink: 'https://instagram.com/p/car' }),
+    });
+
+    const res = await admin('post', `/api/admin/items/${id}/instagram`);
+    assert.equal(res.body.item.instagram.status, 'published');
+    assert.deepEqual(children, ['https://example.com/front.jpg', 'https://example.com/back.jpg', 'https://example.com/tag.jpg']);
+    assert.equal(carousel.get('children'), 'K1,K2,K3');
+    assert.match(carousel.get('caption'), /Ref\. AV-901/);
+    assert.equal(calls.filter((c) => c === 'POST IG1/media_publish').length, 1);
+  });
 });

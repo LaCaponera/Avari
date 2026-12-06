@@ -1,9 +1,18 @@
-// Direct publishing with the official Instagram API (Instagram Login).
+// Direct publishing with the official Instagram API.
 // Docs: https://developers.facebook.com/docs/instagram-platform/content-publishing/
 //
+// Host: graph.facebook.com for apps created with "API setup with Unified
+// login" (every new Meta app since 2026); graph.instagram.com for older apps
+// set up with Instagram Login. Set by IG_GRAPH_HOST; the calls are the same.
+//
+//   One photo:
 //   1. POST /{ig-user-id}/media          image_url + caption -> container id
 //   2. GET  /{container-id}?fields=status_code              -> FINISHED
 //   3. POST /{ig-user-id}/media_publish  creation_id         -> media id
+//   Several photos (carousel, up to 10, the cover first):
+//   1a. POST /{ig-user-id}/media  image_url + is_carousel_item=true, one per photo
+//   1b. POST /{ig-user-id}/media  media_type=CAROUSEL + children + caption
+//   then 2 and 3 as above with the carousel container.
 //
 // Retry safety: the container id is saved before publishing, and a saved
 // mediaId means "already on Instagram". A retry therefore reuses the same
@@ -22,6 +31,22 @@ import { instagramCaption } from './text.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const STALE_LOCK_MS = 5 * 60 * 1000;
+const MAX_CAROUSEL = 10; // Instagram's limit
+
+// The 1080×1350 versions of the garment's photos, cover first.
+function instagramImages(item, origin) {
+  return [item.photo, ...(item.extraPhotos || [])].slice(0, MAX_CAROUSEL).map((p) => photoUrls(p, origin)?.instagram);
+}
+
+async function createContainer(igUser, images, caption) {
+  if (images.length === 1) return graph('POST', `${igUser}/media`, { image_url: images[0], caption });
+  const children = [];
+  for (const image_url of images) {
+    children.push((await graph('POST', `${igUser}/media`, { image_url, is_carousel_item: 'true' })).id);
+  }
+  for (const id of children) await waitUntilFinished(id);
+  return graph('POST', `${igUser}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption });
+}
 
 function graphUrl(pathname) {
   const { graphHost, apiVersion } = config.instagram;
@@ -140,11 +165,11 @@ export async function publishToInstagram(storeId, itemId, origin) {
     }
 
     if (!containerId) {
-      const imageUrl = photoUrls(item.photo, origin).instagram;
-      if (!imageUrl.startsWith('https://')) {
-        throw new Error('La foto no tiene una URL pública. Configurá el almacenamiento de fotos (STORAGE_*) para publicar en Instagram.');
+      const images = instagramImages(item, origin);
+      if (images.some((url) => !url?.startsWith('https://'))) {
+        throw new Error('Las fotos no tienen una URL pública. Configurá el almacenamiento de fotos (STORAGE_*) para publicar en Instagram.');
       }
-      const created = await graph('POST', `${igUser}/media`, { image_url: imageUrl, caption: instagramCaption(item) });
+      const created = await createContainer(igUser, images, instagramCaption(item));
       containerId = created.id;
       await save(storeId, item.id, { containerId });
     }

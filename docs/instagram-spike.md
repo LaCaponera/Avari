@@ -1,5 +1,8 @@
 # Instagram API spike: publish one real photo from code
 
+> **Superseded (2026-12-06):** Meta no longer lets new apps use "API setup with
+> Instagram Login". Follow `docs/INSTAGRAM.md` (Unified login, graph.facebook.com).
+
 **Goal:** prove, before building on it, that our code can publish a feed post
 with the official Instagram API (Instagram API with Instagram Login).
 

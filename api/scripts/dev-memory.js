@@ -6,9 +6,12 @@
 //
 // Demo garments use sample photos from web/public/samples and are labeled
 // "Muestra" on the website: they are not inventory.
-process.env.ADMIN_EMAIL ||= 'demo@avari.local';
-process.env.ADMIN_PASSWORD ||= 'demo';
-process.env.JWT_SECRET ||= 'dev-memory-secret';
+// api/.env is read too (npm script), so photo storage (STORAGE_*) and
+// Instagram (IG_*) can be tried with demo data. The demo owner and session
+// secret always win, so a production password in .env is never used here.
+process.env.ADMIN_EMAIL = 'demo@avari.local';
+process.env.ADMIN_PASSWORD = 'demo';
+process.env.JWT_SECRET = 'dev-memory-secret';
 process.env.BANK_DETAILS ||= 'Banco: (ejemplo)\\nCuenta: 000-000000\\nA nombre de: Avari';
 
 const { connectMemory, db } = await import('../src/db/index.js');
