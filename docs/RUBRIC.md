@@ -59,7 +59,7 @@ cd mobile && npm test                                   # 32 tests
 | Runnable full-stack service | `npm run dev:memory` (no setup) or `npm run dev` with Neon | `README.md` | ✅ |
 | Real community transactions, reliable | Reserve → confirm/release, direct sales, 24 h expiry, no double selling | `api/test/api.test.js` (21 tests); E2E browser test of reserve → admin confirm | ✅ |
 | Owner-requested features | Offers with end date (red ribbon, struck-through price, "Ofertas" section and filter); final price with haggling; bales, expenses and the finance report | `api/test/finance.test.js` (22 tests); browser check of offers on desktop and phone | ✅ |
-| Deployed | `render.yaml` (Render + Neon) | needs `DATABASE_URL`, `ADMIN_*` set in Render | 🟡 |
+| Deployed | `render.yaml` (Render free plan + Neon PostgreSQL + Neon Object Storage) | Live at https://avari-e1ot.onrender.com (`/api/health` → `{"ok":true}`) | ✅ |
 
 ### A5. Live defense & API extension — 10 %
 | Requirement | Preparation | |
@@ -101,7 +101,7 @@ cd mobile && npm test                                   # 32 tests
 | Requirement | How | Evidence | |
 |---|---|---|---|
 | Solves the community need | The store owner publishes a garment in one step, manages reservations and sales, sees profit per month and per bale, puts garments on offer (one by one or in bulk), shows what needs attention today, and keeps working without signal | screens + `README.md` demo script | ✅ |
-| Polished app on emulator/device | Expo Go on iPhone/Android | run after `npm install` in `mobile/` | 🟡 |
+| Polished app on emulator/device | Expo Go on a real iPhone, against the deployed API; tested by the owner's family (photo uploads, gallery, offline queue) | `mobile/` | ✅ |
 
 ### B5. Live defense & offline drop demo — 10 %
 | Requirement | Preparation | |
