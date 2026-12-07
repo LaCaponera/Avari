@@ -1,5 +1,6 @@
 // Extra costs: transport, washing, shipping… Linked to a bale or general.
 import { db } from '../db/index.js';
+import { localDay } from '../services/finance.js';
 
 export const EXPENSE_KINDS = ['transporte', 'lavado', 'envio', 'empaque', 'publicidad', 'otro'];
 
@@ -45,9 +46,11 @@ export async function findByClientRequestId(storeId, clientRequestId) {
 export async function create(storeId, f, clientRequestId) {
   const { rows } = await db().query(
     `INSERT INTO expenses (store_id, purchase_id, kind, amount_cordobas, spent_on, note, client_request_id)
-     VALUES ($1, $2, $3, $4, COALESCE($5::date, current_date), $6, $7)
+     VALUES ($1, $2, $3, $4, $5::date, $6, $7)
      RETURNING id`,
-    [storeId, f.purchaseId ?? null, f.kind, f.amountCordobas, f.spentOn || null, f.note || '', clientRequestId || null],
+    // No date given = today in the store's time zone, not the server's (UTC):
+    // an expense noted at 8 p.m. in Nicaragua belongs to that day's report.
+    [storeId, f.purchaseId ?? null, f.kind, f.amountCordobas, f.spentOn || localDay(Date.now()), f.note || '', clientRequestId || null],
   );
   return findById(storeId, rows[0].id);
 }

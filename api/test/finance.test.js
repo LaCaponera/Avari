@@ -223,6 +223,16 @@ describe('bales, expenses and the report', () => {
     assert.equal(detail.expenses.length, 1);
   });
 
+  test('an expense or bale without a date is dated today in Nicaragua, not in UTC', async () => {
+    // Between 6 p.m. and midnight in Nicaragua the server's UTC date is already
+    // tomorrow; the report would miss what was spent tonight.
+    const today = localDay(Date.now());
+    const exp = (await h.admin('post', '/api/admin/expenses').send({ kind: 'otro', amountCordobas: 10 })).body.expense;
+    assert.equal(exp.spentOn, today);
+    const bale = (await h.admin('post', '/api/admin/purchases').send({ name: 'Paca de hoy', costCordobas: 10 })).body.purchase;
+    assert.equal(bale.purchasedOn, today);
+  });
+
   test('a garment can move into a bale, change cost, or leave it (null clears)', async () => {
     const bale = (await h.admin('post', '/api/admin/purchases').send({ name: 'Paca', costCordobas: 1000 })).body.purchase;
     const it = (await h.createItem()).body.item;

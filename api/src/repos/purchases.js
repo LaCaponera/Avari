@@ -1,6 +1,7 @@
 // Bales / lots ("pacas") and other bulk purchases. Every function takes the
 // store id of the logged-in user and filters by it (row-level access).
 import { db } from '../db/index.js';
+import { localDay } from '../services/finance.js';
 
 export function mapPurchase(r) {
   if (!r) return null;
@@ -36,9 +37,10 @@ export async function findByClientRequestId(storeId, clientRequestId) {
 export async function create(storeId, f, clientRequestId) {
   const { rows } = await db().query(
     `INSERT INTO purchases (store_id, name, supplier, purchased_on, cost_cordobas, piece_count, notes, client_request_id)
-     VALUES ($1, $2, $3, COALESCE($4::date, current_date), $5, $6, $7, $8)
+     VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8)
      RETURNING ${COLS}`,
-    [storeId, f.name, f.supplier || '', f.purchasedOn || null, f.costCordobas, f.pieceCount ?? null, f.notes || '', clientRequestId || null],
+    // No date given = today in the store's time zone (see expenses.js).
+    [storeId, f.name, f.supplier || '', f.purchasedOn || localDay(Date.now()), f.costCordobas, f.pieceCount ?? null, f.notes || '', clientRequestId || null],
   );
   return mapPurchase(rows[0]);
 }
