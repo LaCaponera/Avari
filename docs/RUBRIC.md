@@ -114,7 +114,7 @@ cd mobile && npm test                                   # 32 tests
 
 | Item | Evidence | |
 |---|---|---|
-| CI on every push: API tests + contract + red team + `npm audit --audit-level=high`; web lint + build; mobile tests + lint + bundle + secrets scan | `.github/workflows/ci.yml` | ✅ written · 🟡 runs once the repo is on GitHub |
+| CI on every push: API tests + contract + red team + `npm audit --audit-level=high`; web lint + build; mobile tests + lint + bundle + secrets scan | `.github/workflows/ci.yml`; green on GitHub Actions (run #5). Run #4 caught a real time-zone bug in undated expenses, fixed in `d18951a` | ✅ |
 | Decisions explained | `docs/DECISIONS.md` | ✅ |
 
 ## Part D — Honest notes for the graders
