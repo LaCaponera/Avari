@@ -3,6 +3,7 @@
 // also works offline with the last saved copy.
 import { useCallback, useMemo, useState } from 'react';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { periodRange } from '../lib/money';
 import { useSummary } from '../lib/summary';
 import { useSync } from './SyncProvider';
@@ -15,6 +16,7 @@ const POLL_MS = 30000;
 export function useTodayViewModel(now = Date.now()) {
   const { summary, refresh: refreshSummary } = useSummary();
   const { pending, online } = useSync();
+  const { logout } = useAuth();
   const today = useMemo(() => periodRange('today'), []);
 
   // Same cache key as the Pedidos tab: both screens share the saved copy.
@@ -56,5 +58,7 @@ export function useTodayViewModel(now = Date.now()) {
     outbox: pending.length,
     refreshing,
     refresh,
+    // Explicit logout: token, cached data, outbox and key are destroyed.
+    logout,
   };
 }

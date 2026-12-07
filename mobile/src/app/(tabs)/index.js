@@ -3,8 +3,9 @@
 // View only: useTodayViewModel gathers the data.
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ago, StateBanner } from '../../components/status';
+import { API_URL } from '../../lib/config';
 import { Button, Skeleton } from '../../components/ui';
 import { cordobas } from '../../lib/money';
 import { colors, fonts, type } from '../../lib/theme';
@@ -17,6 +18,14 @@ export default function TodayScreen() {
   const router = useRouter();
   const vm = useTodayViewModel();
   const d = new Date();
+
+  function confirmLogout() {
+    const lost = vm.outbox ? `\n\nOjo: ${vm.outbox} cambio${vm.outbox === 1 ? '' : 's'} sin enviar se perderá${vm.outbox === 1 ? '' : 'n'}.` : '';
+    Alert.alert('¿Cerrar sesión?', `Se borran los datos guardados en este teléfono.${lost}`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Cerrar sesión', style: 'destructive', onPress: () => vm.logout() },
+    ]);
+  }
 
   return (
     <ScrollView
@@ -86,6 +95,12 @@ export default function TodayScreen() {
         <Button title="Nueva prenda" icon="camera" onPress={() => router.navigate('/new')} style={{ flex: 1 }} />
         <Button title="Gasto" icon="receipt-outline" variant="secondary" onPress={() => router.push('/expense/new')} style={{ flex: 1 }} />
       </View>
+
+      <Pressable onPress={confirmLogout} style={styles.logout} accessibilityRole="button">
+        <Ionicons name="log-out-outline" size={18} color={colors.muted} />
+        <Text style={styles.logoutText}>Cerrar sesión</Text>
+      </Pressable>
+      <Text style={styles.server}>Servidor: {API_URL}</Text>
     </ScrollView>
   );
 }
@@ -130,4 +145,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   rowText: { flex: 1, fontSize: 16, color: colors.ink },
   actions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14, marginTop: 8 },
+  logoutText: { color: colors.muted, fontSize: 15, fontWeight: '600' },
+  server: { color: colors.muted, fontSize: 12, textAlign: 'center' },
 });
