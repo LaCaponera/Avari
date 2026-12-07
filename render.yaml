@@ -6,7 +6,10 @@ services:
     runtime: node
     plan: free
     region: ohio
-    buildCommand: npm ci --prefix web && npm run build --prefix web && npm ci --omit=dev --prefix api
+    # NODE_ENV=production makes npm skip devDependencies, but the website is
+    # built with Vite (a devDependency): --include=dev keeps it for the build.
+    # The API installs only what it runs.
+    buildCommand: npm ci --include=dev --prefix web && npm run build --prefix web && npm ci --omit=dev --prefix api
     startCommand: npm start --prefix api
     healthCheckPath: /api/health
     envVars:
