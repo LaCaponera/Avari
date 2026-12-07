@@ -11,7 +11,7 @@ Legend: ✅ done and verified · 🟡 done, needs your action/verification on a 
 Run everything:
 
 ```bash
-cd api && npm test && npm run redteam && npm audit     # 94 tests · 23/23 attacks blocked · 0 vulns
+cd api && npm test && npm run redteam && npm audit     # 95 tests · 23/23 attacks blocked · 0 vulns
 cd mobile && npm test                                   # 32 tests
 ```
 
@@ -62,8 +62,8 @@ cd mobile && npm test                                   # 32 tests
 | Deployed | `render.yaml` (Render free plan + Neon PostgreSQL + Neon Object Storage) | Live at https://avari-e1ot.onrender.com (`/api/health` → `{"ok":true}`) | ✅ |
 
 ### A5. Live defense & API extension — 10 %
-| Requirement | Preparation | |
-|---|---|---|
+| Requirement | Preparation | Evidence | |
+|---|---|---|---|
 | Implement a new middleware authorization rule live | 3 drills with exact code; drill A rehearsed on a copy (43/43 tests) | `docs/DEFENSE.md` Part 1 | ✅ prepared |
 
 ---
@@ -104,8 +104,8 @@ cd mobile && npm test                                   # 32 tests
 | Polished app on emulator/device | Expo Go on a real iPhone, against the deployed API; tested by the owner's family (photo uploads, gallery, offline queue) | `mobile/` | ✅ |
 
 ### B5. Live defense & offline drop demo — 10 %
-| Requirement | Preparation | |
-|---|---|---|
+| Requirement | Preparation | Evidence | |
+|---|---|---|---|
 | Simulate network loss, explain state persistence | 9-step script with what to say, conflict scenario, whiteboard diagram | `docs/DEFENSE.md` Part 2 | ✅ prepared · 🟡 rehearse on the phone |
 
 ---
