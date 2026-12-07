@@ -1280,3 +1280,22 @@ details[open] .faq-plus::after { rotate: 0deg; }
   }
   .fab-whatsapp:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
 }
+
+/* -------------------------------------------------------------- payment details card */
+.pay-card { margin: 12px 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); overflow: hidden; }
+.pay-holder { display: grid; gap: 2px; padding: 14px 16px; background: var(--red); color: var(--red-ink); }
+.pay-holder span { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+.pay-holder strong { font-family: var(--serif); font-weight: 400; font-size: 22px; line-height: 1.2; }
+.pay-rows { margin: 0; }
+.pay-rows > div { display: grid; gap: 2px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.pay-rows > div:first-child { border-top: 0; }
+.pay-rows dt { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.pay-rows dd { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pay-value { font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; word-break: break-all; user-select: all; }
+.copy-btn {
+  flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 999px;
+  background: transparent; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
+}
+.copy-btn:hover { background: var(--ink); color: var(--paper); }
+.copy-btn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.pay-note { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--ink-2); }

@@ -4,6 +4,7 @@ import { useApi } from '../useApi.js'
 import { useTitle } from '../useTitle.js'
 import { ErrorState, Loading, WhatsAppIcon } from '../components/common.jsx'
 import { GarmentArt } from '../components/pieces.jsx'
+import PaymentDetails from '../components/PaymentDetails.jsx'
 
 const ORDER_STATUS = {
   pending: { label: 'Apartado · pendiente de pago', tone: 'reserved' },
@@ -56,7 +57,7 @@ export default function OrderPage() {
         <>
           <section className="panel">
             <h2>{order.payment.title}</h2>
-            <p className="pre">{order.payment.details}</p>
+            <PaymentDetails text={order.payment.details} />
             <p>{order.payment.next}</p>
           </section>
 
