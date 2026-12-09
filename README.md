@@ -1,5 +1,7 @@
 # Avari
 
+**Live:** https://avari-e1ot.onrender.com (website) · https://avari-e1ot.onrender.com/admin (owner panel). Free tier on Render: the first visit after 15 minutes idle can take about 30 seconds to wake up.
+
 Avari is a real second-hand clothing store in Nicaragua that sells through
 Instagram. This project gives the owner one place to publish each
 garment **once** and reuse that data everywhere:
