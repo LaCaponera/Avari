@@ -3,7 +3,8 @@
 // View only: useTodayViewModel gathers the data.
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Alert, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { ago, StateBanner } from '../../components/status';
 import { API_URL } from '../../lib/config';
 import { Button, Skeleton } from '../../components/ui';

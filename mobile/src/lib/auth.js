@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secureStore';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { destroyLocalStore } from '../data/localStore';
 import { api, setAuthToken, setUnauthorizedHandler } from './api';

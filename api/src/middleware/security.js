@@ -8,7 +8,7 @@ import { HttpError } from './errors.js';
 // --- Security headers -------------------------------------------------------
 
 // Photos live in the storage bucket: allow exactly that origin for images.
-const photoOrigin = (() => {
+export const photoOrigin = (() => {
   try {
     return config.storage.publicBaseUrl ? new URL(config.storage.publicBaseUrl).origin : '';
   } catch {

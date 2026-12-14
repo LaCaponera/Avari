@@ -1,7 +1,8 @@
 // Visual side of the state machine. Screens render <StateBanner state={vm} />
 // and never decide by themselves what "offline" or "error" looks like.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../lib/alert';
 import { API_URL } from '../lib/config';
 import { colors } from '../lib/theme';
 import { Status } from '../viewmodels/remoteState';

@@ -1,6 +1,7 @@
 // Reservations from the website. View only: useOrdersViewModel does the work.
 // A reservation is NOT a payment: confirm only after checking the money.
-import { Alert, FlatList, Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { usePrompt } from '../../components/PromptModal';
 import { ago, QueuedTag, StateBanner } from '../../components/status';
 import { SlideToConfirm } from '../../components/SlideToConfirm';
@@ -70,7 +71,7 @@ export default function OrdersScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.filters}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={styles.filters}>
         {vm.filters.map((f) => (
           <Chip key={f.key} label={f.label} selected={f.selected} onPress={() => vm.setFilter(f.key)} />
         ))}

@@ -1,6 +1,7 @@
 // New expense (transport, washing, shipping…), optionally of a bale.
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { Button, Chip } from '../../components/ui';
 import { colors } from '../../lib/theme';
 import { EXPENSE_KINDS, useExpenseFormViewModel } from '../../viewmodels/useExpenseFormViewModel';

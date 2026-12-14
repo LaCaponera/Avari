@@ -65,7 +65,8 @@ async function request(path, { method = 'GET', json, formData, timeoutMs = 30000
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(json);
   } else if (formData) {
-    body = formData; // fetch sets the multipart boundary itself
+    // fetch sets the multipart boundary itself; the web form builds its Blobs first (lib/form.web.js)
+    body = typeof formData.build === 'function' ? await formData.build() : formData;
   }
 
   const controller = new AbortController();

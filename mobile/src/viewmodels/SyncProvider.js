@@ -7,7 +7,8 @@
 // the foreground, and every 30 s while something waits (the phone can be
 // online while the server is not: it must not wait for a reconnect event).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
+import { Alert } from '../lib/alert';
 import { execute } from '../data/actions';
 import { openLocalStore } from '../data/localStore';
 import { onConnectivityChange, useOnline } from '../data/network';

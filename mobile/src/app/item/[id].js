@@ -3,7 +3,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { GuidedCamera } from '../../components/GuidedCamera';
 import { PhotoReview } from '../../components/PhotoReview';
 import { usePrompt } from '../../components/PromptModal';

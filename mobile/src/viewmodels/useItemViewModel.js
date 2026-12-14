@@ -10,6 +10,7 @@ import { isValidItemId } from './itemId';
 import { useSync } from './SyncProvider';
 import { useResource } from './useResource';
 import { photoPart } from '../lib/photoPart';
+import { createForm } from '../lib/form';
 
 
 export function useItemViewModel(id) {
@@ -57,7 +58,7 @@ export function useItemViewModel(id) {
   async function uploadPhotos(list) {
     let item_ = null;
     for (const p of list) {
-      const data = new FormData();
+      const data = createForm();
       data.append('photo', photoPart(p.uri, 'prenda.jpg', p.mimeType));
       if (p.label) data.append('label', p.label);
       item_ = (await api.addPhoto(item.id, data)).item;
@@ -99,7 +100,7 @@ export function useItemViewModel(id) {
     replacePhoto: (old, shot, wasCover) =>
       online_('photos', async () => {
         const before = new Set(photos.map((p) => p.id));
-        const data = new FormData();
+        const data = createForm();
         data.append('photo', photoPart(shot.uri, 'prenda.jpg', shot.mimeType));
         if (old.label || shot.label) data.append('label', old.label || shot.label);
         let { item: next } = await api.addPhoto(item.id, data);

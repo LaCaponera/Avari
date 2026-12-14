@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrivacyShield, SyncStrip } from '../components/status';
+import { AlertHost } from '../lib/alert';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { SummaryProvider } from '../lib/summary';
 import { colors, FONT_FILES, fonts } from '../lib/theme';
@@ -83,6 +84,7 @@ export default function RootLayout() {
           <StatusBar style="light" />
           <AuthGate />
           <PrivacyShield />
+          <AlertHost />
         </SummaryProvider>
       </SyncProvider>
     </AuthProvider>

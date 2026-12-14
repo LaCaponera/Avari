@@ -1,8 +1,9 @@
 // Every owner action the app can queue while offline, and how to send it.
 // The outbox stores { kind, payload }; this table turns it back into a call.
-import { Directory, File, Paths } from 'expo-file-system';
 import { api } from '../lib/api';
 import { photoPart } from '../lib/photoPart';
+import { createForm } from '../lib/form';
+import { deleteQueuedPhoto, photoExists } from './photoFiles';
 
 export const executors = {
   confirmOrder: ({ orderId, finalPriceCordobas }) => api.confirmOrder(orderId, finalPriceCordobas),
@@ -23,12 +24,13 @@ export const executors = {
   createItem: async ({ fields, photos, photoPath, mimeType, clientRequestId }) => {
     const list = photos?.length ? photos : [{ path: photoPath, mimeType, label: null }];
     // A photo the phone no longer has can never be sent: say so instead of retrying forever.
-    const missing = list.filter((p) => !fileExists(p.path));
+    const present = await Promise.all(list.map((p) => photoExists(p.path)));
+    const missing = list.filter((_, i) => !present[i]);
     if (missing.length) {
       throw Object.assign(new Error(`${missing.length === list.length ? 'Las fotos guardadas' : 'Una foto guardada'} de esta prenda ya no está en el teléfono. Volvé a cargarla.`), { status: 410 });
     }
     const [cover, ...extras] = list;
-    const data = new FormData();
+    const data = createForm();
     data.append('photo', photoPart(cover.path, 'prenda.jpg', cover.mimeType));
     extras.forEach((p, i) => data.append('photos', photoPart(p.path, `prenda-${i + 2}.jpg`, p.mimeType)));
     if (extras.length) data.append('photoLabels', extras.map((p) => p.label || '').join(','));
@@ -36,7 +38,7 @@ export const executors = {
     data.append('clientRequestId', clientRequestId);
     data.append('publishInstagram', 'false'); // never auto-post hours later without the owner watching
     const result = await api.createItem(data);
-    list.forEach((p) => deleteQueuedPhoto(p.path));
+    await Promise.all(list.map((p) => deleteQueuedPhoto(p.path)));
     return result;
   },
   updateCondition: ({ itemId, condition }) => api.updateItem(itemId, { condition: condition || '' }),
@@ -48,30 +50,5 @@ export function execute(action) {
   return run(action.payload);
 }
 
-// A photo picked from the camera lives in a temporary cache folder that the
-// OS may clear. A garment queued offline gets its photo copied to the app's
-// documents folder until it is uploaded.
-export async function keepPhotoForLater(uri, id) {
-  const dir = new Directory(Paths.document, 'outbox');
-  dir.create({ idempotent: true, intermediates: true });
-  const target = new File(dir, `${id}.jpg`);
-  await new File(uri).copy(target);
-  return target.uri;
-}
-
-function fileExists(path) {
-  try {
-    return new File(path).exists;
-  } catch {
-    return true; // can't tell: let the upload try
-  }
-}
-
-function deleteQueuedPhoto(path) {
-  try {
-    const f = new File(path);
-    if (f.exists) f.delete();
-  } catch {
-    // best effort
-  }
-}
+// Queued photos: see photoFiles.js (phone) and photoFiles.web.js (browser).
+export { keepPhotoForLater } from './photoFiles';

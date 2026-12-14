@@ -4,13 +4,14 @@
 // kept in the Keychain (iOS) / Keystore (Android) via expo-secure-store, next
 // to the session token. The SQLite file only ever holds ciphertext, so a copy
 // of the app's files (backup, rooted phone) reveals nothing without the key.
+// The web build (/app in Safari) uses the same code with IndexedDB and
+// localStorage instead (sqliteDriver.web.js, secureStore.web.js).
 import { bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
 import * as Crypto from 'expo-crypto';
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import * as SecureStore from '../lib/secureStore';
 import { createCipher } from './cipher';
 import { sqliteDriver } from './sqliteDriver';
-import { createStorage, memoryDriver } from './storage';
+import { createStorage } from './storage';
 
 const KEY_NAME = 'avari.cacheKey';
 let opening = null;
@@ -26,8 +27,6 @@ async function loadKey() {
 export function openLocalStore() {
   if (!opening) {
     opening = (async () => {
-      // The web build (expo start --web) is only for development: keep it in memory.
-      if (Platform.OS === 'web') return createStorage(memoryDriver(), createCipher(Crypto.getRandomBytes(32), Crypto.getRandomBytes));
       const key = await loadKey();
       return createStorage(await sqliteDriver(), createCipher(key, Crypto.getRandomBytes));
     })().catch((err) => {
@@ -47,6 +46,6 @@ export async function destroyLocalStore() {
   } catch {
     // nothing stored yet
   }
-  if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(KEY_NAME);
+  await SecureStore.deleteItemAsync(KEY_NAME);
   opening = null;
 }

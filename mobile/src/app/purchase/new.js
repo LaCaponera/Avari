@@ -1,6 +1,7 @@
 // New bale, or edit one (param id). Works offline: it is queued and sent later.
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { Button } from '../../components/ui';
 import { colors } from '../../lib/theme';
 import { usePurchaseFormViewModel, usePurchaseViewModel } from '../../viewmodels/usePurchasesViewModel';

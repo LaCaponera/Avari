@@ -1,6 +1,7 @@
 // One bale: what it cost, what it brought in, its garments and expenses.
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { Progress } from '../../components/charts';
 import { QueuedTag, StateBanner } from '../../components/status';
 import { Button, StatusBadge } from '../../components/ui';

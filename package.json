@@ -8,6 +8,7 @@
     "dev:web": "npm run dev --prefix web",
     "dev:mobile": "npm start --prefix mobile",
     "build:web": "npm run build --prefix web",
+    "build:app": "npm run build:web --prefix mobile",
     "test": "npm test --prefix api",
     "start": "npm start --prefix api"
   }

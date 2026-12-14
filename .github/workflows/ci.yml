@@ -51,8 +51,14 @@ jobs:
       - name: Build the Android bundle
         run: npx expo export --platform android --output-dir dist-ci
         env: { EXPO_PUBLIC_API_URL: 'https://avari.example', CI: '1' }
+      - name: Build the web version of the app (/app, Safari on the owner's iPhone)
+        run: npm run build:web
+        env: { CI: '1' }
       - name: No secrets in the shipped bundle
         run: |
           if strings dist-ci/_expo/static/js/android/*.hbc | grep -iE "jwt_secret|api_secret|cloudinary://|postgres(ql)?://|BEGIN (RSA |EC )?PRIVATE KEY|ADMIN_PASSWORD"; then
             echo "Secret-looking string found in the app bundle"; exit 1
+          fi
+          if grep -riE "jwt_secret|api_secret|cloudinary://|postgres(ql)?://|BEGIN (RSA |EC )?PRIVATE KEY|ADMIN_PASSWORD" dist/_expo; then
+            echo "Secret-looking string found in the web app bundle"; exit 1
           fi

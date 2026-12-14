@@ -19,7 +19,13 @@
       }
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Avari",
+      "shortName": "Avari",
+      "themeColor": "#6c1316",
+      "backgroundColor": "#6c1316",
+      "lang": "es"
     },
     "plugins": [
       "expo-router",
@@ -53,6 +59,9 @@
       ],
       "expo-font"
     ],
-    "scheme": "avari"
+    "scheme": "avari",
+    "experiments": {
+      "baseUrl": "/app"
+    }
   }
 }

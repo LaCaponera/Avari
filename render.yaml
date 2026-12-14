@@ -8,8 +8,10 @@ services:
     region: ohio
     # NODE_ENV=production makes npm skip devDependencies, but the website is
     # built with Vite (a devDependency): --include=dev keeps it for the build.
+    # The owner app is also built for the browser (mobile/dist, served at /app)
+    # so the owner can use it from Safari without the App Store.
     # The API installs only what it runs.
-    buildCommand: npm ci --include=dev --prefix web && npm run build --prefix web && npm ci --omit=dev --prefix api
+    buildCommand: npm ci --include=dev --prefix web && npm run build --prefix web && npm ci --include=dev --prefix mobile && npm run build:web --prefix mobile && npm ci --omit=dev --prefix api
     startCommand: npm start --prefix api
     healthCheckPath: /api/health
     envVars:

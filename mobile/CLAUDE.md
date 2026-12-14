@@ -44,7 +44,13 @@ src/lib/api.js      The ONLY file that talks HTTP.
 
 - The session token and the 256-bit local-data key live ONLY in
   expo-secure-store (iOS Keychain / Android Keystore) with
-  `WHEN_UNLOCKED_THIS_DEVICE_ONLY`.
+  `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, always through `src/lib/secureStore.js`.
+  The web build (`/app` in Safari) has no Keychain: `secureStore.web.js`
+  keeps them in localStorage, protected by `/app`'s CSP. This is the one
+  documented exception (RFC 0110).
+- Platform differences live only in `*.web.js` twins (Metro picks them in the
+  web build). A twin exports everything its phone version does (tested).
+  Screens import `Alert` from `src/lib/alert`, never from `react-native`.
 - Everything cached on disk (lists, orders with customer phones, the outbox)
   is AES-256-GCM encrypted before it reaches SQLite (`src/data/cipher.js`).
   Never write customer or order data to SQLite, files or logs in plain text.

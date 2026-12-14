@@ -8,11 +8,14 @@ import { limits, securityHeaders } from './middleware/security.js';
 import { adminRouter, authRouter } from './routes/admin.js';
 import { publicRouter } from './routes/public.js';
 import { UPLOADS_DIR } from './services/photos.js';
+import { mountOwnerApp } from './ownerApp.js';
 import { mountWeb } from './web.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // WEB_DIST can point to another build (e.g. to compare two versions locally).
 const WEB_DIST = process.env.WEB_DIST ? path.resolve(process.env.WEB_DIST) : path.resolve(here, '../../web/dist');
+// The owner app built for the browser (mobile/dist), served at /app.
+const OWNER_APP_DIST = process.env.OWNER_APP_DIST ? path.resolve(process.env.OWNER_APP_DIST) : path.resolve(here, '../../mobile/dist');
 
 export function createApp() {
   const app = express();
@@ -44,6 +47,8 @@ export function createApp() {
 
   app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '7d' }));
 
+  // The owner app for the browser (see ownerApp.js), then the customer website.
+  mountOwnerApp(app, OWNER_APP_DIST);
   // The built customer website, with link previews (see web.js).
   mountWeb(app, WEB_DIST);
 
