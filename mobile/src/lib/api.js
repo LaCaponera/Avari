@@ -133,4 +133,5 @@ export const api = {
   createExpense: (fields) => request('/admin/expenses', { method: 'POST', json: fields }),
   deleteExpense: (id) => request(`/admin/expenses/${id}`, { method: 'DELETE' }),
   finance: (range, signal) => request(`/admin/finance?from=${range.from}&to=${range.to}`, { signal }),
+  traffic: (range, signal) => request(`/admin/traffic?from=${range.from}&to=${range.to}`, { signal }),
 };

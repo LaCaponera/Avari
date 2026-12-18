@@ -217,6 +217,16 @@ Everything the mobile app uses (camera, photo library, SQLite, secure
 storage, crypto, network status, share sheet, clipboard) is included in
 Expo Go. No custom build is needed.
 
+### Website traffic ("Sitio web" in Finanzas)
+
+The site counts visits, pages, and taps on WhatsApp and Instagram, without
+cookies and without storing anything about the visitor (no IP, no device):
+only daily totals (`site_stats`, migration 007). Robots, link previews, uptime
+checks, the owner's own pages and browsers with Do Not Track / Global Privacy
+Control are not counted. The app's Finanzas tab shows them next to the
+website's reservations (confirmed, expired), for the same period, to decide
+later whether online payment is worth adding.
+
 ### The owner app on an iPhone without the App Store (`/app`)
 
 The same Expo app is also built for the browser (`npm run build:app`, done

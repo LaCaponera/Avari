@@ -338,6 +338,51 @@
         }
       }
     },
+    "/api/events": {
+      "post": {
+        "operationId": "countEvent",
+        "tags": [
+          "public"
+        ],
+        "summary": "Website counter (no cookies; nothing about the visitor is stored). Always 204, also for bots and unknown kinds.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "visit",
+                      "view",
+                      "whatsapp",
+                      "instagram"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Garment reference (AV-012) when the event is about one"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Counted (or ignored)"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login",
@@ -2291,6 +2336,59 @@
         }
       }
     },
+    "/api/admin/traffic": {
+      "get": {
+        "operationId": "traffic",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Website traffic for a period: visits, page views, WhatsApp/Instagram taps, reservations and rates, most viewed garments.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Traffic"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/admin/orders": {
       "get": {
         "operationId": "adminListOrders",
@@ -4148,6 +4246,177 @@
           "maxPhotos"
         ],
         "additionalProperties": false
+      },
+      "Traffic": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period",
+          "visits",
+          "pageViews",
+          "whatsapp",
+          "instagram",
+          "reservations",
+          "rates",
+          "topItems",
+          "byDay"
+        ],
+        "properties": {
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "visits": {
+            "type": "integer"
+          },
+          "pageViews": {
+            "type": "integer"
+          },
+          "whatsapp": {
+            "type": "integer"
+          },
+          "instagram": {
+            "type": "integer"
+          },
+          "reservations": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "created",
+              "confirmed",
+              "pending",
+              "expired",
+              "released"
+            ],
+            "properties": {
+              "created": {
+                "type": "integer"
+              },
+              "confirmed": {
+                "type": "integer"
+              },
+              "pending": {
+                "type": "integer"
+              },
+              "expired": {
+                "type": "integer"
+              },
+              "released": {
+                "type": "integer"
+              }
+            }
+          },
+          "rates": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "whatsappPerVisitPct",
+              "reservationsPerVisitPct",
+              "confirmedPct",
+              "expiredPct"
+            ],
+            "properties": {
+              "whatsappPerVisitPct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "reservationsPerVisitPct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "confirmedPct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "expiredPct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "topItems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ref",
+                "title",
+                "status",
+                "views",
+                "whatsapp"
+              ],
+              "properties": {
+                "ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "available",
+                    "reserved",
+                    "sold"
+                  ]
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "whatsapp": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "byDay": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "day",
+                "visits",
+                "whatsapp"
+              ],
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "visits": {
+                  "type": "integer"
+                },
+                "whatsapp": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "responses": {

@@ -7,6 +7,9 @@ import * as Items from '../repos/items.js';
 import * as Orders from '../repos/orders.js';
 import { listCategories, publicStoreId } from '../repos/reference.js';
 import { reserveItem } from '../services/inventory.js';
+import * as SiteStats from '../repos/siteStats.js';
+import { localDay } from '../services/finance.js';
+import { isBot } from '../services/traffic.js';
 import { customerOrder, originOf, publicItem } from '../services/presenters.js';
 import { whatsappLink } from '../services/text.js';
 import { HttpError } from '../middleware/errors.js';
@@ -45,6 +48,20 @@ publicRouter.get('/items/:ref', async (req, res) => {
   const item = await Items.findByRef(publicStoreId(), parseRef(req.params.ref));
   if (!item) throw new HttpError(404, 'No encontramos esta prenda.');
   res.json({ item: publicItem(item, originOf(req)) });
+});
+
+// Website counters (no cookies, nothing about the visitor is stored): the site
+// sends {kind, ref} with navigator.sendBeacon. Always 204, also for bots and
+// bad input, so it never shows an error to a customer.
+const EVENT_KINDS = new Set(['visit', 'view', 'whatsapp', 'instagram']);
+const EVENT_REF = /^[A-Z]{1,5}-\d{1,6}$/;
+publicRouter.post('/events', limits.events, async (req, res) => {
+  const { kind, ref } = req.body || {};
+  if (EVENT_KINDS.has(kind) && !isBot(req.get('user-agent'))) {
+    const cleanRef = typeof ref === 'string' && EVENT_REF.test(ref.toUpperCase()) ? ref.toUpperCase() : '';
+    await SiteStats.count(publicStoreId(), localDay(Date.now()), kind, cleanRef);
+  }
+  res.status(204).end();
 });
 
 // "Apartar". The order is saved here, before the customer opens WhatsApp, so

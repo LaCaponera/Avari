@@ -118,6 +118,7 @@ describe('contract', () => {
     expectContract('post', '/api/orders', await h.reserve(item.ref, { customerName: '' }));
     expectContract('get', '/api/orders/{code}', await request(app).get(`/api/orders/${reserved.body.order.code}`));
     expectContract('get', '/api/items/sold', await request(app).get('/api/items/sold'));
+    expectContract('post', '/api/events', await request(app).post('/api/events').set('User-Agent', 'Mozilla/5.0').send({ kind: 'view', ref: item.ref }));
   });
 
   test('owner responses match their schemas', async () => {
@@ -132,6 +133,7 @@ describe('contract', () => {
     );
     expectContract('get', '/api/auth/me', await h.admin('get', '/api/auth/me'));
     expectContract('post', '/api/auth/refresh', await h.admin('post', '/api/auth/refresh'));
+    expectContract('get', '/api/admin/traffic', await h.admin('get', '/api/admin/traffic'));
     expectContract('post', '/api/auth/password', await h.admin('post', '/api/auth/password').send({ currentPassword: 'wrong', newPassword: 'new-password-1' }));
     expectContract('get', '/api/admin/summary', await h.admin('get', '/api/admin/summary'));
     const created = await h.createItem({ garment: 'Polo' });

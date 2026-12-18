@@ -8,6 +8,7 @@ import CatalogPage from './pages/CatalogPage.jsx'
 import ItemPage from './pages/ItemPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import { WhatsAppIcon } from './components/common.jsx'
+import { trackOutboundClicks, trackPage } from './lib/track.js'
 
 // Pages most visitors never open load on demand.
 const ReservePage = lazy(() => import('./pages/ReservePage.jsx'))
@@ -49,6 +50,16 @@ function ScrollManager() {
   return null
 }
 
+// Counts pages and WhatsApp/Instagram taps for the owner (lib/track.js).
+function Analytics() {
+  const { pathname } = useLocation()
+  useEffect(() => trackOutboundClicks(), [])
+  useEffect(() => {
+    trackPage(pathname)
+  }, [pathname])
+  return null
+}
+
 // Old links shared before the redesign (/c/elegante) keep working.
 function LegacyCategory() {
   const { category } = useParams()
@@ -65,6 +76,7 @@ export default function App() {
         Saltar al contenido
       </a>
       <ScrollManager />
+      <Analytics />
       <SiteHeader config={config} />
       <main id="contenido" className="site-main" tabIndex={-1}>
         <Suspense fallback={<div className="page wrap page-loading" aria-busy="true" />}>

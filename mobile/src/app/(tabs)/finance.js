@@ -89,6 +89,8 @@ export default function FinanceScreen() {
             </Pressable>
           )}
 
+          {vm.traffic && <WebsiteCard t={vm.traffic} />}
+
           <View style={wide && styles.columns}>
             <View style={wide && styles.column}>
               <Section title="Últimos 12 meses">
@@ -146,6 +148,39 @@ export default function FinanceScreen() {
         </>
       )}
     </ScrollView>
+  );
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// "Sitio web": is the website bringing people, do they write or reserve, and do
+// reservations turn into sales? Counted without cookies; robots are left out.
+function WebsiteCard({ t }) {
+  const r = t.reservations;
+  return (
+    <Section title="Sitio web">
+      <View style={styles.kpis}>
+        <Kpi label="Visitas" value={String(t.visits)} hint={plural(t.pageViews, 'página vista', 'páginas vistas')} />
+        <Kpi label="WhatsApp" value={String(t.whatsapp)} hint={t.rates.whatsappPerVisitPct !== null ? `${percent(t.rates.whatsappPerVisitPct)} de las visitas` : 'Consultas'} />
+        <Kpi label="Apartados" value={String(r.created)} hint={t.rates.reservationsPerVisitPct !== null ? `${percent(t.rates.reservationsPerVisitPct)} de las visitas` : 'Desde la web'} />
+      </View>
+      <View style={{ gap: 8 }}>
+        <Row label="Pagados y confirmados" value={r.created ? `${r.confirmed} · ${percent(t.rates.confirmedPct)}` : '—'} />
+        <Row label="Vencieron sin pagar" value={r.created ? `${r.expired} · ${percent(t.rates.expiredPct)}` : '—'} />
+        <Row label="Liberados por vos" value={String(r.released)} muted />
+        <Row label="Esperando pago" value={String(r.pending)} muted />
+        <Row label="Tocaron Instagram" value={String(t.instagram)} muted />
+      </View>
+      {t.topItems.length > 0 && (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.kpiLabel}>Lo más visto</Text>
+          {t.topItems.map((i) => (
+            <Row key={i.ref} label={`${i.ref} · ${i.title}${i.status === 'sold' ? ' (vendida)' : ''}`} value={`${plural(i.views, 'vista', 'vistas')}${i.whatsapp ? ` · ${i.whatsapp} WA` : ''}`} />
+          ))}
+        </View>
+      )}
+      <Text style={styles.muted}>Sin cookies: se cuenta cuánta gente entra y qué toca, nunca quién es. No incluye robots ni tus pantallas de dueño.</Text>
+    </Section>
   );
 }
 

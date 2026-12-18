@@ -101,4 +101,6 @@ export const limits = {
   reserve: rateLimit({ name: 'reserve', windowMs: 10 * MIN, max: 10, message: 'Demasiados apartados seguidos. Esperá unos minutos.' }),
   // Order lookups by code: stops enumeration (code guessing).
   orderLookup: rateLimit({ name: 'order-lookup', windowMs: MIN, max: 30 }),
+  // Website counters: a person browsing sends a few per minute.
+  events: rateLimit({ name: 'events', windowMs: MIN, max: 60 }),
 };

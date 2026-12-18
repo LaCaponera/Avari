@@ -10,13 +10,16 @@ export function useFinanceViewModel() {
   const range = useMemo(() => periodRange(periodKey), [periodKey]);
   const fetcher = useCallback((signal) => api.finance(range, signal), [range]);
   const resource = useResource(`finance:${range.from}:${range.to}`, fetcher);
+  // Website traffic for the same period ("Sitio web" card), also cached offline.
+  const trafficFetcher = useCallback((signal) => api.traffic(range, signal), [range]);
+  const traffic = useResource(`traffic:${range.from}:${range.to}`, trafficFetcher);
   const { pending } = useSync();
   const [refreshing, setRefreshing] = useState(false);
   const report = resource.data;
 
   async function refresh() {
     setRefreshing(true);
-    await resource.reload();
+    await Promise.all([resource.reload(), traffic.reload()]);
     setRefreshing(false);
   }
 
@@ -26,6 +29,7 @@ export function useFinanceViewModel() {
   return {
     ...resource,
     report,
+    traffic: traffic.data,
     periods: PERIODS.map((p) => ({ ...p, selected: p.key === periodKey })),
     setPeriod: setPeriodKey,
     range,

@@ -15,6 +15,7 @@ import * as Orders from '../repos/orders.js';
 import * as Purchases from '../repos/purchases.js';
 import { listCategories } from '../repos/reference.js';
 import { defaultPeriod, loadFinance } from '../services/finance.js';
+import { loadTraffic } from '../services/traffic.js';
 import { cancelOrder, confirmOrder, markAvailableAgain, releaseExpired, sellDirectly } from '../services/inventory.js';
 import { markSharedManually, publishToInstagram } from '../services/instagram.js';
 import { activeDriver, discardPhoto, savePhoto } from '../services/photos.js';
@@ -424,4 +425,10 @@ adminRouter.delete('/expenses/:id', async (req, res) => {
 adminRouter.get('/finance', async (req, res) => {
   const period = parsePeriod(req.query, defaultPeriod());
   res.json(await loadFinance(req.user.storeId, period));
+});
+
+// Website traffic for the same period: visits, WhatsApp taps, reservations.
+adminRouter.get('/traffic', async (req, res) => {
+  const period = parsePeriod(req.query, defaultPeriod());
+  res.json(await loadTraffic(req.user.storeId, period));
 });
