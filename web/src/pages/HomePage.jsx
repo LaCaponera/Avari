@@ -18,11 +18,13 @@ import { useTitle } from '../useTitle.js'
 // downloads after the page is usable, not before.
 const HangerScene = lazy(() => import('../components/HangerScene.jsx'))
 
-// Today's date where the store is (Nicaragua, UTC-6), e.g. "jueves, 17 de diciembre".
+// Today's date where the store is (Nicaragua, UTC-6), e.g. "Jueves, 17 de diciembre".
 // Computed in the browser, so it changes by itself every day.
 function storeToday() {
   try {
-    return new Intl.DateTimeFormat('es-NI', { timeZone: 'America/Managua', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
+    const text = new Intl.DateTimeFormat('es-NI', { timeZone: 'America/Managua', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
+    // Spanish writes weekdays in lowercase; as a heading line it starts with a capital.
+    return text.charAt(0).toUpperCase() + text.slice(1)
   } catch {
     return null
   }
