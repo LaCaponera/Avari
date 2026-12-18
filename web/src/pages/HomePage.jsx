@@ -1,8 +1,9 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApi } from '../useApi.js'
 import { campaign, drop as dropConfig } from '../content/home.js'
+import { store } from '../content/store.js'
 import { formatDropDate, selectDrop } from '../content/selectDrop.js'
 import { isSample } from '../lib/garments.js'
 import { PieceCard, PieceSkeletons } from '../components/pieces.jsx'
@@ -17,62 +18,102 @@ import { useTitle } from '../useTitle.js'
 // downloads after the page is usable, not before.
 const HangerScene = lazy(() => import('../components/HangerScene.jsx'))
 
+// Today's date where the store is (Nicaragua, UTC-6), e.g. "jueves, 17 de diciembre".
+// Computed in the browser, so it changes by itself every day.
+function storeToday() {
+  try {
+    return new Intl.DateTimeFormat('es-NI', { timeZone: 'America/Managua', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
+  } catch {
+    return null
+  }
+}
+
+// Full-screen campaign photo (Figma "Hero v2", option A, after Aimé Leon Dore):
+// the header floats over it, a place-and-date line sits at the top, and the
+// usual copy anchors the bottom-left corner.
 function Hero({ whatsappUrl }) {
   const { photo, credit } = campaign
   const [lineA, lineB] = campaign.headline.split(/,\s*/)
-  const scene = photo.mode === 'scene'
+  const today = storeToday()
+
+  // At the very top of the page the header is transparent with cream text
+  // (.is-over), floating over the photo. As soon as the page scrolls it turns
+  // solid again, so it never sits on top of the headline.
+  useEffect(() => {
+    const header = document.querySelector('.site-header')
+    if (!header) return undefined
+    let frame = 0
+    const update = () => {
+      frame = 0
+      header.classList.toggle('is-over', window.scrollY < 24)
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+      header.classList.remove('is-over')
+    }
+  }, [])
+
   return (
     <section className="hero" aria-labelledby="hero-title">
-      <div className="wrap">
-        <div className={`hero-panel ${scene ? 'hero-scene' : 'hero-cutout'}`}>
-          <picture className="hero-photo">
-            <source media="(max-width: 640px)" srcSet={photo.portrait} />
-            <img
-              src={photo.desktopSmall}
-              srcSet={photo.desktopSmall === photo.desktop ? undefined : `${photo.desktopSmall} 1400w, ${photo.desktop} 2400w`}
-              sizes="(max-width: 640px) 100vw, 1480px"
-              width={photo.width}
-              height={photo.height}
-              alt={photo.alt}
-              fetchPriority="high"
-              decoding="async"
-            />
-          </picture>
-          <div className="hero-copy">
-            <p className="eyebrow">{campaign.eyebrow}</p>
-            {/* Plain text: the headline is visible on the very first paint. */}
-            <h1 id="hero-title" className="hero-title">
-              <span className="hero-line">{lineA},</span>
-              <span className="hero-line hero-line-em">{lineB}</span>
-            </h1>
-            <p className="hero-lede">{campaign.lede}</p>
-            <div className="hero-actions">
-              {/* A plain link: it works before any script runs and when motion is off. */}
-              <a href="#drop" className="btn hero-cta">
-                {campaign.cta}
-                <svg className="arrow" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                  <path d="M8 2.5v10.5M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
-                </svg>
+      <picture className="hero-photo">
+        <source media="(max-width: 640px)" srcSet={photo.portrait} />
+        <img
+          src={photo.desktopSmall}
+          srcSet={photo.desktopSmall === photo.desktop ? undefined : `${photo.desktopSmall} 1400w, ${photo.desktop} 2400w`}
+          sizes="100vw"
+          width={photo.width}
+          height={photo.height}
+          alt={photo.alt}
+          fetchPriority="high"
+          decoding="async"
+        />
+      </picture>
+      {today && (
+        <p className="hero-dateline">
+          {store.city} <span aria-hidden="true">|</span> <time>{today}</time>
+        </p>
+      )}
+      <div className="wrap hero-inner">
+        <div className="hero-copy">
+          <p className="eyebrow">{campaign.eyebrow}</p>
+          {/* Plain text: the headline is visible on the very first paint. */}
+          <h1 id="hero-title" className="hero-title">
+            <span className="hero-line">{lineA},</span>
+            <span className="hero-line hero-line-em">{lineB}</span>
+          </h1>
+          <p className="hero-lede">{campaign.lede}</p>
+          <div className="hero-actions">
+            {/* A plain link: it works before any script runs and when motion is off. */}
+            <a href="#drop" className="btn hero-cta">
+              {campaign.cta}
+              <svg className="arrow" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M8 2.5v10.5M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
+              </svg>
+            </a>
+            {whatsappUrl && (
+              <a href={whatsappUrl} className="btn btn-secondary hero-wa" target="_blank" rel="noreferrer">
+                <WhatsAppIcon size={18} />
+                Consultar por WhatsApp
               </a>
-              {whatsappUrl && (
-                <a href={whatsappUrl} className="btn btn-secondary hero-wa" target="_blank" rel="noreferrer">
-                  <WhatsAppIcon size={18} />
-                  Consultar por WhatsApp
-                </a>
-              )}
-            </div>
-          </div>
-          <p className="hero-credit">
-            {credit.url ? (
-              <a href={credit.url} target="_blank" rel="noreferrer">
-                {credit.text}
-              </a>
-            ) : (
-              credit.text
             )}
-            . {credit.note}
-          </p>
+          </div>
         </div>
+        <p className="hero-credit">
+          {credit.url ? (
+            <a href={credit.url} target="_blank" rel="noreferrer">
+              {credit.text}
+            </a>
+          ) : (
+            credit.text
+          )}
+          . {credit.note}
+        </p>
       </div>
     </section>
   )

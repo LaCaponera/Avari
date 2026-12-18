@@ -12,6 +12,8 @@ export function SiteHeader({ config }) {
       <div className="wrap">
         <Link to="/" className="brand" aria-label="AVARI, inicio">
           <img src="/brand/avari-wordmark.png" alt="AVARI" width="700" height="206" />
+          {/* Shown instead while the header floats over the home hero (.is-over). */}
+          <img className="brand-cream" src="/brand/avari-wordmark-cream.png" alt="" width="700" height="206" aria-hidden="true" />
         </Link>
         <nav className="site-nav" aria-label="Principal">
           <Link to="/#drop" className="nav-link nav-drop">

@@ -7,10 +7,9 @@ export const campaign = {
   // option A). Replace it with AVARI's own shoot: drop the files in
   // web/public/campaign/ and point these paths to them.
   photo: {
-    // 'scene': a full photo (street, shop, courtyard) that fills the panel
-    // under a flat dark veil, with cream text (Figma option A).
-    // 'cutout': a studio photo on white that melts into a paper panel.
-    mode: 'scene',
+    // A full scene photo (street, shop, courtyard) that fills the whole first
+    // screen under the header (Figma "Hero v2", option A). Keep the bottom-left
+    // calm: the headline sits there. Best: shot in Jinotepe.
     desktop: '/campaign/scene-1536.webp',
     desktopSmall: '/campaign/scene-1536.webp',
     portrait: '/campaign/scene-900.webp',
