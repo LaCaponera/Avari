@@ -41,6 +41,8 @@ export const admin = {
   me: () => request('/auth/me', { credentials: 'same-origin' }),
   login: (email, password) => request('/auth/login', json('POST', { email, password, client: 'web' })),
   logout: () => request('/auth/logout', json('POST')),
+  // Renews the 30-day session cookie each time the panel opens.
+  refresh: () => request('/auth/refresh', json('POST')),
   orders: (status) => request(`/admin/orders?status=${encodeURIComponent(status)}`, { credentials: 'same-origin' }),
   orderAction: (id, action, finalPriceCordobas) =>
     request(`/admin/orders/${encodeURIComponent(id)}/${action === 'confirm' ? 'confirm' : 'cancel'}`, json('POST', finalPriceCordobas ? { finalPriceCordobas } : undefined)),

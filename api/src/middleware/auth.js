@@ -18,7 +18,10 @@ import * as Users from '../repos/users.js';
 import { HttpError } from './errors.js';
 
 export const SESSION_COOKIE = 'avari_session';
-const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+// 30 days, renewed every time the app opens (POST /api/auth/refresh): an
+// owner who uses the app at least once a month never has to log in again.
+// Logging out, or changing the password, ends it before that.
+export const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 // Compared when the email does not exist, so both paths take the same time.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-account', 12);
 
@@ -76,6 +79,10 @@ export async function requireOwner(req, res, next) {
     // The account must still exist and still belong to the same store.
     const user = await Users.findById(Number(payload.sub));
     if (!user || user.storeId !== payload.store) throw new HttpError(401, 'Tu sesión ya no es válida.');
+    // A session opened before the last password change is over.
+    if (user.passwordChangedAt && payload.iat < Math.floor(new Date(user.passwordChangedAt).getTime() / 1000)) {
+      throw new HttpError(401, 'La contraseña cambió. Iniciá sesión de nuevo.');
+    }
     req.user = { id: user.id, storeId: user.storeId, role: user.role, email: user.email };
     req.authVia = via;
     next();

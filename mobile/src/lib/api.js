@@ -99,6 +99,8 @@ export const api = {
   // client: 'mobile' → the API returns the token in the body (the website gets an HttpOnly cookie instead).
   login: (email, password) => request('/auth/login', { method: 'POST', json: { email, password, client: 'mobile' } }),
   logout: () => request('/auth/logout', { method: 'POST' }),
+  refresh: () => request('/auth/refresh', { method: 'POST' }),
+  changePassword: (currentPassword, newPassword) => request('/auth/password', { method: 'POST', json: { currentPassword, newPassword } }),
   summary: (signal) => request('/admin/summary', { signal }),
   items: (status, signal) => request(`/admin/items${status ? `?status=${encodeURIComponent(status)}` : ''}`, { signal }),
   item: (id, signal) => request(`/admin/items/${encodeURIComponent(id)}`, { signal }),

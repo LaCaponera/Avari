@@ -131,6 +131,8 @@ describe('contract', () => {
       await request(app).post('/api/auth/login').send({ email: 'owner@avari.test', password: 'x' }),
     );
     expectContract('get', '/api/auth/me', await h.admin('get', '/api/auth/me'));
+    expectContract('post', '/api/auth/refresh', await h.admin('post', '/api/auth/refresh'));
+    expectContract('post', '/api/auth/password', await h.admin('post', '/api/auth/password').send({ currentPassword: 'wrong', newPassword: 'new-password-1' }));
     expectContract('get', '/api/admin/summary', await h.admin('get', '/api/admin/summary'));
     const created = await h.createItem({ garment: 'Polo' });
     expectContract('post', '/api/admin/items', created);

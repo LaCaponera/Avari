@@ -37,6 +37,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('es-NI', { dateStyle: 'mediu
 function Login({ onDone }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   async function submit(e) {
@@ -63,7 +64,30 @@ function Login({ onDone }) {
         </label>
         <label>
           Contraseña
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <span className="pw-field">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+            />
+            <button
+              type="button"
+              className="pw-eye"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-pressed={showPassword}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                {showPassword && <path d="M4 4l16 16" />}
+              </svg>
+            </button>
+          </span>
         </label>
         {error && (
           <div className="alert" role="alert">
@@ -283,7 +307,10 @@ export default function AdminPage() {
     document.head.appendChild(meta)
     admin
       .me()
-      .then(({ user }) => setUser(user))
+      .then(({ user }) => {
+        setUser(user)
+        admin.refresh().catch(() => {}) // keep the 30-day session alive while it is used
+      })
       .catch(() => setUser(null))
     return () => meta.remove()
   }, [])

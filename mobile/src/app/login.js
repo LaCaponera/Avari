@@ -1,5 +1,7 @@
 // View only: all logic lives in useLoginViewModel.
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { FormShell } from '../components/FormShell';
+import { PasswordInput } from '../components/PasswordInput';
 import { Button } from '../components/ui';
 import { API_URL } from '../lib/config';
 import { colors, fonts } from '../lib/theme';
@@ -12,31 +14,29 @@ export default function LoginScreen() {
       <ScrollView contentContainerStyle={styles.box} keyboardShouldPersistTaps="handled">
         <Text style={styles.brand}>Avari</Text>
         <Text style={styles.subtitle}>Inventario y pedidos</Text>
+        <FormShell onSubmit={vm.submit}>
         <TextInput
           style={styles.input}
           placeholder="Correo"
           placeholderTextColor={colors.muted}
           keyboardType="email-address"
           textContentType="username"
-          autoComplete="email"
+          // "username" is what browsers' password managers pair with the password.
+          autoComplete={Platform.OS === 'web' ? 'username' : 'email'}
           autoCapitalize="none"
           autoCorrect={false}
           value={vm.email}
           onChangeText={vm.setEmail}
           returnKeyType="next"
+          accessibilityLabel="Correo"
         />
-        <TextInput
-          style={styles.input}
+        <PasswordInput
           placeholder="Contraseña"
-          placeholderTextColor={colors.muted}
-          secureTextEntry
-          textContentType="password"
-          autoComplete="current-password"
           value={vm.password}
           onChangeText={vm.setPassword}
           onSubmitEditing={vm.submit}
           returnKeyType="go"
-          autoCapitalize="none"
+          accessibilityLabel="Contraseña"
         />
         {vm.expired && !vm.error && (
           <Text style={styles.notice} accessibilityRole="alert">
@@ -50,6 +50,7 @@ export default function LoginScreen() {
         )}
         {!vm.online && <Text style={styles.error}>Sin conexión</Text>}
         <Button title="Entrar" onPress={vm.submit} loading={vm.loading} disabled={!vm.canSubmit} />
+        </FormShell>
         <Text style={styles.server}>Servidor: {API_URL}</Text>
       </ScrollView>
     </KeyboardAvoidingView>

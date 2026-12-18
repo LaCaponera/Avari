@@ -198,7 +198,16 @@ Requirements: Node 22+ and the **Expo Go** app on the phone.
    PostgreSQL server through the production driver, set
    `TEST_DATABASE_URL` to a **throwaway** database (its schema is dropped).
 
-6. **After deploying**, check the live site (read-only, changes nothing):
+6. **Empty the store before real use** (deletes every garment, photo,
+   reservation, bale and expense; keeps the owner account). With the
+   production `DATABASE_URL` and `STORAGE_*` in `api/.env`:
+
+   ```powershell
+   npm run reset:store --prefix api            # shows what would be deleted
+   npm run reset:store --prefix api -- --yes   # deletes it (cannot be undone)
+   ```
+
+7. **After deploying**, check the live site (read-only, changes nothing):
 
    ```powershell
    npm run smoke --prefix api -- https://avari-xxxx.onrender.com

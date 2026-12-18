@@ -6,6 +6,7 @@ import multer from 'multer';
 import { config, instagramConfigured } from '../config.js';
 import { HttpError } from '../middleware/errors.js';
 import { cookieOptions, issueToken, requireOwner, requireSameOrigin, SESSION_COOKIE, verifyCredentials } from '../middleware/auth.js';
+import * as Users from '../repos/users.js';
 import { ownsExpense, ownsItem, ownsOrder, ownsPurchase } from '../middleware/ownership.js';
 import { limits } from '../middleware/security.js';
 import * as Expenses from '../repos/expenses.js';
@@ -57,6 +58,37 @@ authRouter.post('/login', limits.loginByIp, limits.loginByEmail, async (req, res
 authRouter.post('/logout', (req, res) => {
   res.clearCookie(SESSION_COOKIE, { ...cookieOptions(req), maxAge: undefined });
   res.status(204).end();
+});
+
+// A fresh session for the same owner: the app calls it when it opens, so an
+// owner who keeps using it is never sent back to the login screen.
+function sendSession(req, res, user) {
+  const token = issueToken(user);
+  const body = { user: { email: user.email, role: user.role } };
+  if (req.authVia === 'bearer') return res.json({ ...body, token });
+  res.cookie(SESSION_COOKIE, token, cookieOptions(req));
+  res.json(body);
+}
+
+authRouter.post('/refresh', requireOwner, requireSameOrigin, async (req, res) => {
+  sendSession(req, res, await Users.findById(req.user.id));
+});
+
+// Change password: the current one is required (a phone left unlocked is not
+// enough). Every other session ends; this one gets a new token.
+export const PASSWORD_MIN = 8;
+authRouter.post('/password', limits.loginByIp, requireOwner, requireSameOrigin, async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') throw new HttpError(400, 'Escribí tu contraseña actual y la nueva.');
+  if (newPassword.length < PASSWORD_MIN) throw new HttpError(400, `La contraseña nueva necesita al menos ${PASSWORD_MIN} caracteres.`, { fields: ['newPassword'] });
+  // bcrypt uses only the first 72 bytes: longer would silently be cut.
+  if (Buffer.byteLength(newPassword) > 72) throw new HttpError(400, 'La contraseña nueva es demasiado larga (máximo 72 caracteres).', { fields: ['newPassword'] });
+  if (newPassword === currentPassword) throw new HttpError(400, 'La contraseña nueva tiene que ser distinta de la actual.', { fields: ['newPassword'] });
+  const user = await verifyCredentials(req.user.email, currentPassword);
+  // 400, not 401: a typo here must not end the session in the app.
+  if (!user) throw new HttpError(400, 'La contraseña actual no es correcta.', { fields: ['currentPassword'] });
+  const updated = await Users.setPassword(user.id, newPassword);
+  sendSession(req, res, updated);
 });
 
 authRouter.get('/me', requireOwner, (req, res) => {

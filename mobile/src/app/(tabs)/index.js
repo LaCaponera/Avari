@@ -97,6 +97,10 @@ export default function TodayScreen() {
         <Button title="Gasto" icon="receipt-outline" variant="secondary" onPress={() => router.push('/expense/new')} style={{ flex: 1 }} />
       </View>
 
+      <Pressable onPress={() => router.push('/account/password')} style={styles.logout} accessibilityRole="button">
+        <Ionicons name="key-outline" size={18} color={colors.muted} />
+        <Text style={styles.logoutText}>Cambiar contraseña</Text>
+      </Pressable>
       <Pressable onPress={confirmLogout} style={styles.logout} accessibilityRole="button">
         <Ionicons name="log-out-outline" size={18} color={colors.muted} />
         <Text style={styles.logoutText}>Cerrar sesión</Text>

@@ -3,9 +3,9 @@ import { useOnline } from '../data/network';
 import { useAuth } from '../lib/auth';
 
 export function useLoginViewModel() {
-  const { login, expired } = useAuth();
+  const { login, expired, lastEmail } = useAuth();
   const online = useOnline();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(lastEmail || '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);

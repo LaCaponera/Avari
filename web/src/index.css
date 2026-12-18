@@ -1095,6 +1095,16 @@ details[open] .faq-plus::after { rotate: 0deg; }
 
 /* -------------------------------------------------------------- owner panel (/admin) */
 .admin-login .hint { margin-bottom: 20px; }
+/* Password with a show/hide button inside the field. */
+.pw-field { position: relative; display: block; }
+.form .pw-field input { padding-right: 52px; }
+.pw-eye {
+  position: absolute; inset-block: 0; right: 0; width: 48px;
+  display: grid; place-items: center;
+  background: none; border: 0; color: var(--ink-2); cursor: pointer;
+}
+.pw-eye:hover { color: var(--ink); }
+.pw-eye:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
 .admin-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: var(--rail) solid var(--ink); }
 .admin-user { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--ink-2); }
 .admin-block { margin-top: clamp(32px, 4vw, 56px); }
