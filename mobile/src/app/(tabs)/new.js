@@ -2,13 +2,13 @@
 // queue live in useNewItemViewModel; the camera is GuidedCamera.
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Alert } from '../../lib/alert';
 import { GuidedCamera } from '../../components/GuidedCamera';
 import { PhotoReview } from '../../components/PhotoReview';
+import { UploadQueue } from '../../components/UploadQueue';
 import { Button, Chip } from '../../components/ui';
-import { API_URL } from '../../lib/config';
 import { colors, type } from '../../lib/theme';
 import { GARMENTS, SIZES, useNewItemViewModel } from '../../viewmodels/useNewItemViewModel';
 
@@ -29,23 +29,28 @@ export default function NewItemScreen() {
 
   const photoMenu = (i) => setReview(i);
 
+  const [toast, setToast] = useState(null);
+  const scroller = useRef(null);
   async function publish() {
     try {
       const r = await vm.publish();
       if (!r) return;
-      if (r.status === 'queued' && r.reason === 'unreachable') {
-        Alert.alert(
-          'Guardada en el teléfono',
-          `Tu teléfono tiene internet, pero el servidor de Avari no respondió (${API_URL}).\n\nLa prenda y sus fotos no se pierden: se suben solas apenas el servidor responda. Si estás probando en casa, revisá que la API esté encendida en la PC y en la misma red Wi-Fi.`,
-        );
-      } else if (r.status === 'queued') {
-        Alert.alert('Guardada sin conexión', 'La prenda y sus fotos quedaron guardadas en el teléfono. Se publicará en la web sola cuando vuelva la señal.');
-      } else {
-        router.push({ pathname: '/item/[id]', params: { id: String(r.item.id), created: '1' } });
-      }
+      // No waiting: the garment is in the upload queue and the form is clear.
+      setToast(r.online ? `«${r.label.replace(/^Publicar\s*/, '')}» se está subiendo. Ya podés cargar la siguiente.` : 'Guardada en el teléfono. Se sube sola al volver la señal.');
+      setTimeout(() => setToast(null), 4000);
+      scroller.current?.scrollTo({ y: 0, animated: true }); // the queue and the empty photo box are up there
     } catch (e) {
-      Alert.alert('No se pudo publicar', `${e.message}\n\nTus datos siguen aquí. Podés intentar de nuevo.`);
+      Alert.alert('No se pudo guardar', `${e.message}\n\nTus datos siguen aquí. Podés intentar de nuevo.`);
     }
+  }
+
+  // A way out: clear everything and start this garment again.
+  const hasDraft = vm.photos.length > 0 || Object.values(vm.form).some((v) => String(v).trim());
+  function discard() {
+    Alert.alert('¿Descartar esta prenda?', 'Se borran las fotos y los datos que cargaste. Las prendas que ya se están subiendo no se tocan.', [
+      { text: 'Seguir editando', style: 'cancel' },
+      { text: 'Descartar', style: 'destructive', onPress: vm.reset },
+    ]);
   }
 
   const err = (name) => vm.missing.includes(name) && styles.missing;
@@ -55,7 +60,14 @@ export default function NewItemScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
-      <ScrollView contentContainerStyle={[styles.content, { maxWidth: 720, width: '100%', alignSelf: 'center' }]} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroller} contentContainerStyle={[styles.content, { maxWidth: 720, width: '100%', alignSelf: 'center' }]} keyboardShouldPersistTaps="handled">
+        {toast && (
+          <View style={styles.toast} accessibilityLiveRegion="polite">
+            <Ionicons name="cloud-upload-outline" size={18} color={colors.paper} />
+            <Text style={styles.toastText}>{toast}</Text>
+          </View>
+        )}
+        <UploadQueue />
         {!vm.online && <Text style={styles.offline}>Sin conexión: podés cargar la prenda igual y se publicará al volver la señal.</Text>}
         {vm.canRepeat && (
           <Pressable style={styles.repeat} onPress={vm.repeatLast} accessibilityRole="button" accessibilityHint="Copia categoría, prenda, marca, talla, precio, estado y costo de la anterior">
@@ -242,11 +254,12 @@ export default function NewItemScreen() {
         {vm.missing.length > 0 && <Text style={styles.missingText}>Completá lo marcado en rojo.</Text>}
 
         <Button
-          title={vm.busy ? 'Publicando…' : `${vm.online ? 'Publicar' : 'Guardar para publicar'}${vm.price ? ` · C$${vm.price.toLocaleString('en-US')}` : ''}`}
+          title={vm.busy ? 'Preparando fotos…' : `${vm.online ? 'Publicar' : 'Guardar para publicar'}${vm.price ? ` · C$${vm.price.toLocaleString('en-US')}` : ''}`}
           onPress={publish}
           loading={vm.busy}
           style={{ marginTop: 16 }}
         />
+        {hasDraft && !vm.busy && <Button title="Descartar esta prenda" variant="secondary" icon="trash-outline" onPress={discard} style={{ marginTop: 10 }} />}
         <Text style={styles.footnote}>
           {vm.igAvailable
             ? 'Se crea la ficha en la web y el post en Instagram con estos mismos datos.'
@@ -259,6 +272,8 @@ export default function NewItemScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.ink, borderRadius: 12, padding: 12, marginBottom: 12 },
+  toastText: { color: colors.paper, flex: 1, fontSize: 14, lineHeight: 19 },
   offline: { backgroundColor: '#efe8dc', borderRadius: 10, padding: 10, marginBottom: 12, color: colors.ink },
   photoBox: {
     aspectRatio: 4 / 5,

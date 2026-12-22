@@ -3,7 +3,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Alert } from '../../lib/alert';
 import { GuidedCamera } from '../../components/GuidedCamera';
 import { PhotoReview } from '../../components/PhotoReview';
@@ -391,7 +391,9 @@ export default function ItemScreen() {
                 onPress={assistedShare}
               />
               <Text style={styles.help}>
-                El texto se copia solo. En la hoja de compartir elegí Instagram → Feed y pegá el texto en la descripción.
+                {Platform.OS === 'web'
+                  ? `El texto se copia solo y van ${vm.photos.length > 1 ? `las ${vm.photos.length} fotos (carrusel)` : 'la foto'}. En la hoja de compartir elegí Instagram → Feed y pegá el texto en la descripción.`
+                  : 'El texto se copia solo. En la hoja de compartir elegí Instagram → Feed y pegá el texto en la descripción.'}
               </Text>
               {vm.shared && (
                 <Button

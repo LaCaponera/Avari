@@ -25,6 +25,7 @@ export function SyncProvider({ children }) {
   const online = useOnline();
   const [pending, setPending] = useState([]);
   const [syncing, setSyncing] = useState(false);
+  const [sendingId, setSendingId] = useState(null); // the action uploading right now
   const [revision, setRevision] = useState(0); // bumps after a sync so screens refetch
   const syncRef = useRef(null);
 
@@ -37,7 +38,10 @@ export function SyncProvider({ children }) {
   const flush = useCallback(async () => {
     if (!token) return null;
     const store = await openLocalStore();
-    syncRef.current ||= createSync({ storage: store, execute, isNetworkError });
+    syncRef.current ||= createSync({ storage: store, execute, isNetworkError, onStart: (a) => {
+      setSendingId(a?.id || null);
+      refreshPending(); // the list drops each garment as soon as it is up
+    } });
     if (!(await store.pending()).length) return null;
     setSyncing(true);
     try {
@@ -50,6 +54,8 @@ export function SyncProvider({ children }) {
         );
       }
       if (report.sent || report.rejected.length) setRevision((r) => r + 1);
+      // Something was queued after the flush read the list for the last time.
+      if (!report.stoppedBy && report.left) setTimeout(() => flushRef.current?.(), 0);
       return report;
     } catch (err) {
       // A bug in an executor must not leave the outbox stuck in silence.
@@ -58,9 +64,12 @@ export function SyncProvider({ children }) {
       return report;
     } finally {
       setSyncing(false);
+      setSendingId(null);
       refreshPending();
     }
   }, [token, refreshPending]);
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
 
   // Lifecycle: sync on login, on reconnect and when the app returns to the foreground.
   useEffect(() => {
@@ -108,7 +117,10 @@ export function SyncProvider({ children }) {
     return () => clearInterval(timer); // constitution 4: no timer outlives its owner
   }, [token, waiting, online, flush]);
 
-  const value = useMemo(() => ({ online, pending, syncing, revision, lastError, perform, queue, flush }), [online, pending, syncing, revision, lastError, perform, queue, flush]);
+  const value = useMemo(
+    () => ({ online, pending, syncing, sendingId, revision, lastError, perform, queue, flush }),
+    [online, pending, syncing, sendingId, revision, lastError, perform, queue, flush],
+  );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }
 

@@ -1236,6 +1236,69 @@
         }
       }
     },
+    "/api/admin/items/{id}/photos/{photoId}/file": {
+      "get": {
+        "operationId": "adminPhotoFile",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            },
+            "description": "Numeric id (rows of other stores answer 404)"
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            }
+          }
+        ],
+        "summary": "One photo as a 1080×1350 JPEG, from the API origin (owner app shares the whole carousel to Instagram)",
+        "responses": {
+          "200": {
+            "description": "The Instagram-size JPEG",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/admin/items/{id}/sell": {
       "post": {
         "operationId": "adminSellItem",

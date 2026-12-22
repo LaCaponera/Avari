@@ -57,6 +57,23 @@ describe('gallery', () => {
     assert.match(full.body.error, /hasta 6 fotos/);
   });
 
+  test('each photo can be downloaded as a 1080×1350 JPEG from the API origin (Instagram carousel)', async () => {
+    const item = (await createWith(2, 'espalda,etiqueta')).body.item;
+    for (const p of item.photos) {
+      const res = await h.admin('get', `/api/admin/items/${item.id}/photos/${p.id}/file`).buffer(true).parse((r, cb) => {
+        const chunks = [];
+        r.on('data', (c) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['content-type'], 'image/jpeg');
+      assert.equal(res.body[0], 0xff, 'a JPEG');
+      assert.equal(res.body[1], 0xd8);
+    }
+    assert.equal((await h.admin('get', `/api/admin/items/${item.id}/photos/999999/file`)).status, 404);
+    assert.equal((await request(app).get(`/api/admin/items/${item.id}/photos/${item.photos[0].id}/file`)).status, 401);
+  });
+
   test('making a photo the cover swaps it with the old cover', async () => {
     const item = (await createWith(2, 'espalda,etiqueta')).body.item;
     const [cover, back] = item.photos;

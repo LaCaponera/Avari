@@ -192,6 +192,7 @@ describe('contract', () => {
     expectContract('post', '/api/admin/items/{id}/photos', await h.admin('post', `/api/admin/items/${item.id}/photos`));
     const extraId = added.body.item.photos[1].id;
     expectContract('post', '/api/admin/items/{id}/photos/{photoId}/cover', await h.admin('post', `/api/admin/items/${item.id}/photos/${extraId}/cover`));
+    expectContract('get', '/api/admin/items/{id}/photos/{photoId}/file', await h.admin('get', `/api/admin/items/${item.id}/photos/${extraId}/file`));
     expectContract('delete', '/api/admin/items/{id}/photos/{photoId}', await h.admin('delete', `/api/admin/items/${item.id}/photos/${extraId}`));
     expectContract('delete', '/api/admin/items/{id}/photos/{photoId}', await h.admin('delete', `/api/admin/items/${item.id}/photos/999999`));
     expectContract('get', '/api/items/{ref}', await request(app).get(`/api/items/${item.ref}`));

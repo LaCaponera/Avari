@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeScreen } from './SafeScreen';
 import { haptics } from '../lib/haptics';
 import { colors, fonts } from '../lib/theme';
 
@@ -169,7 +169,7 @@ export function GuidedCamera({ visible, max = 6, startWith = 0, retake = null, o
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={close} statusBarTranslucent>
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <SafeScreen style={styles.screen}>
         <View style={styles.top}>
           <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar la cámara">
             <Ionicons name="close" size={28} color={colors.brandInk} />
@@ -180,7 +180,7 @@ export function GuidedCamera({ visible, max = 6, startWith = 0, retake = null, o
           </Pressable>
         </View>
         {body}
-      </SafeAreaView>
+      </SafeScreen>
     </Modal>
   );
 }

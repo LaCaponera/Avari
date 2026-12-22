@@ -21,7 +21,7 @@ export const executors = {
   createExpense: ({ fields }) => api.createExpense(fields),
   deleteExpense: ({ expenseId }) => api.deleteExpense(expenseId),
   // Older outbox entries (before the gallery) carry one photoPath.
-  createItem: async ({ fields, photos, photoPath, mimeType, clientRequestId }) => {
+  createItem: async ({ fields, photos, photoPath, mimeType, clientRequestId, instagramUntil }) => {
     const list = photos?.length ? photos : [{ path: photoPath, mimeType, label: null }];
     // A photo the phone no longer has can never be sent: say so instead of retrying forever.
     const present = await Promise.all(list.map((p) => photoExists(p.path)));
@@ -36,7 +36,9 @@ export const executors = {
     if (extras.length) data.append('photoLabels', extras.map((p) => p.label || '').join(','));
     Object.entries(fields).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && data.append(k, String(v)));
     data.append('clientRequestId', clientRequestId);
-    data.append('publishInstagram', 'false'); // never auto-post hours later without the owner watching
+    // Instagram only if it goes out within minutes of tapping Publicar: never
+    // auto-post hours later without the owner watching.
+    data.append('publishInstagram', String(Boolean(instagramUntil && Date.now() < instagramUntil)));
     const result = await api.createItem(data);
     await Promise.all(list.map((p) => deleteQueuedPhoto(p.path)));
     return result;

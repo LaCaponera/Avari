@@ -4,7 +4,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeScreen } from './SafeScreen';
 import { haptics } from '../lib/haptics';
 import { colors, fonts } from '../lib/theme';
 import { PHOTO_STEPS } from './GuidedCamera';
@@ -38,7 +38,7 @@ export function PhotoReview({ visible, photos, start = 0, busy, title = 'Tus fot
 
   return (
     <Modal visible={visible} animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose} statusBarTranslucent>
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <SafeScreen style={styles.screen}>
         <View style={styles.top}>
           <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Listo, volver">
             <Text style={styles.doneText}>Listo</Text>
@@ -105,7 +105,7 @@ export function PhotoReview({ visible, photos, start = 0, busy, title = 'Tus fot
           <Action icon="trash-outline" label="Quitar" danger disabled={busy || !canRemove || photos.length < 2} onPress={() => onRemove(safe)} />
         </View>
         {busy && <ActivityIndicator color={colors.brandInk} style={{ marginBottom: 8 }} />}
-      </SafeAreaView>
+      </SafeScreen>
     </Modal>
   );
 }

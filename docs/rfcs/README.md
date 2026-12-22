@@ -25,6 +25,7 @@ dev). `mobile/` **3 moderate**, all in Expo's build tooling: see RFC 0108.
 | [0105](0105-existing-expo-modules.md) | `expo-secure-store`, `expo-image-picker`, `expo-file-system`, `expo-sharing`, `expo-clipboard` | Mobile | Accepted (retroactive) |
 | [0109](0109-camera-haptics-fonts-splash.md) | `expo-camera`, `expo-haptics`, `expo-font`, `expo-splash-screen` | Mobile | Accepted |
 | [0110](0110-react-native-web.md) | `react-native-web` (owner app in Safari at `/app`) | Mobile + API | Accepted |
+| [0111](0111-image-manipulator.md) | `expo-image-manipulator` (shrink photos before upload) | Mobile | Accepted |
 | [0108](0108-mobile-audit-exception.md) | `minimatch` via `@expo/fingerprint` | Mobile tooling | Risk accepted |
 
 Template: copy any RFC, keep the headings.

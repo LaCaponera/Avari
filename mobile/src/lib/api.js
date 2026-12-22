@@ -56,7 +56,7 @@ export function setUnauthorizedHandler(handler) {
 
 // The only place in the app that talks HTTP. Screens never call it directly:
 // they go through a ViewModel (src/viewmodels).
-async function request(path, { method = 'GET', json, formData, timeoutMs = 30000, signal } = {}) {
+async function request(path, { method = 'GET', json, formData, timeoutMs = 30000, signal, as = 'json' } = {}) {
   if (!isOnline()) throw new ApiError(0, null, 'offline'); // fail fast instead of waiting for a timeout
   const headers = { Accept: 'application/json' };
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
@@ -89,6 +89,7 @@ async function request(path, { method = 'GET', json, formData, timeoutMs = 30000
     signal?.removeEventListener('abort', cancel);
   }
 
+  if (as === 'blob' && res.ok) return res.blob(); // a file (photo), not JSON
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (res.status === 401 && authToken) onUnauthorized();
   if (!res.ok) throw new ApiError(res.status, data);
@@ -110,6 +111,8 @@ export const api = {
   deleteItem: (id) => request(`/admin/items/${id}`, { method: 'DELETE' }),
   // Gallery (up to 6 photos; the first is the cover).
   addPhoto: (id, formData) => request(`/admin/items/${id}/photos`, { method: 'POST', formData, timeoutMs: 90000 }),
+  // One photo as the 1080×1350 JPEG (a Blob), for sharing the carousel.
+  photoFile: (id, photoId) => request(`/admin/items/${id}/photos/${encodeURIComponent(photoId)}/file`, { as: 'blob', timeoutMs: 60000 }),
   removePhoto: (id, photoId) => request(`/admin/items/${id}/photos/${encodeURIComponent(photoId)}`, { method: 'DELETE' }),
   setCover: (id, photoId) => request(`/admin/items/${id}/photos/${encodeURIComponent(photoId)}/cover`, { method: 'POST' }),
   sell: (id, channel, finalPriceCordobas) => request(`/admin/items/${id}/sell`, { method: 'POST', json: { channel, finalPriceCordobas } }),

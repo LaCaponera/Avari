@@ -18,7 +18,7 @@ import { defaultPeriod, loadFinance } from '../services/finance.js';
 import { loadTraffic } from '../services/traffic.js';
 import { cancelOrder, confirmOrder, markAvailableAgain, releaseExpired, sellDirectly } from '../services/inventory.js';
 import { markSharedManually, publishToInstagram } from '../services/instagram.js';
-import { activeDriver, discardPhoto, savePhoto } from '../services/photos.js';
+import { activeDriver, discardPhoto, readVariant, savePhoto } from '../services/photos.js';
 import { adminExpense, adminItem, adminOrder, adminPurchase, CONDITION_LABELS, originOf } from '../services/presenters.js';
 import {
   ITEM_STATUS,
@@ -156,14 +156,26 @@ const itemUpload = upload.fields([
   { name: 'photos', maxCount: Items.MAX_EXTRA_PHOTOS },
 ]);
 
-// Processes several photos; if one fails, the ones already stored are removed.
+// Processes several photos, two at a time (fast, and still light on the
+// server's memory); if one fails, the ones already stored are removed.
 async function saveAll(files) {
-  const saved = [];
-  try {
-    for (const f of files) saved.push(await savePhoto(f.buffer));
-  } catch (error) {
-    await Promise.all(saved.map(discardPhoto));
-    throw error;
+  const saved = new Array(files.length);
+  let next = 0;
+  let failure = null;
+  async function worker() {
+    while (!failure && next < files.length) {
+      const i = next++;
+      try {
+        saved[i] = await savePhoto(files[i].buffer);
+      } catch (error) {
+        failure ||= error;
+      }
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  if (failure) {
+    await Promise.all(saved.filter(Boolean).map(discardPhoto));
+    throw failure;
   }
   return saved;
 }
@@ -252,6 +264,19 @@ adminRouter.delete('/items/:id/photos/:photoId', async (req, res) => {
   } catch (error) {
     throw galleryError(error);
   }
+});
+
+// One photo as a 1080×1350 JPEG, from our own origin: the owner app (web)
+// hands all of them to the iPhone share sheet to post the whole carousel.
+adminRouter.get('/items/:id/photos/:photoId/file', async (req, res) => {
+  const photoId = parseId(req.params.photoId);
+  const photo = [req.item.photo, ...(req.item.extraPhotos || [])].find((p) => p && String(p.id) === String(photoId));
+  const bytes = photo ? await readVariant(photo, 'instagram') : null;
+  if (!bytes) throw new HttpError(404, 'Foto no encontrada.');
+  res.set('Content-Type', 'image/jpeg');
+  res.set('Cache-Control', 'private, max-age=3600');
+  res.set('Content-Disposition', `inline; filename="${req.item.ref}-${photoId}.jpg"`);
+  res.send(bytes);
 });
 
 adminRouter.post('/items/:id/photos/:photoId/cover', async (req, res) => {

@@ -1,20 +1,22 @@
 // "Nueva prenda": photos (guided camera or gallery), data typed once, one tap.
-// Without signal the garment is saved in the outbox with its photo and
-// published automatically when the phone reconnects. The draft id doubles as
-// the server's clientRequestId, so a retried upload never creates two items.
+// Publishing never makes the owner wait: the garment goes straight to the
+// upload queue (the outbox) with its photos, the form clears for the next
+// piece, and the queue uploads in the background, one garment after another.
+// Without signal it simply waits there until the phone reconnects. The draft
+// id doubles as the server's clientRequestId, so a retried upload never
+// creates two items. Photos are shrunk on the phone as soon as they are added
+// (lib/shrinkPhoto): about 300 KB each instead of 3–5 MB.
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { keepPhotoForLater } from '../data/actions';
 import { openLocalStore } from '../data/localStore';
-import { api, isNetworkError } from '../lib/api';
 import { haptics } from '../lib/haptics';
 import { parseAmount } from '../lib/money';
 import { CONDITIONS } from '../lib/theme';
 import { useSummary } from '../lib/summary';
 import { usePurchasesViewModel } from './usePurchasesViewModel';
 import { useSync } from './SyncProvider';
-import { photoPart } from '../lib/photoPart';
-import { createForm } from '../lib/form';
+import { shrinkPhoto } from '../lib/shrinkPhoto';
 
 export const GARMENTS = ['Camisa', 'Camiseta', 'Blusa', 'Pantalón', 'Short', 'Vestido', 'Falda', 'Chaqueta', 'Sudadera', 'Zapatos'];
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -26,7 +28,7 @@ const newDraftId = () => `${Date.now().toString(36)}-${Math.random().toString(36
 
 export function useNewItemViewModel() {
   const { summary, refresh } = useSummary();
-  const { queue, online } = useSync();
+  const { queue, online, flush } = useSync();
   const [photos, setPhotos] = useState([]); // cover first: [{ uri, mimeType, label }]
   const [last, setLast] = useState(null); // the previous garment, for "Repetir última"
   const [form, setForm] = useState(EMPTY);
@@ -74,11 +76,32 @@ export function useNewItemViewModel() {
     }
   }
 
-  const addPhotos = (list) => setPhotos((p) => [...p, ...list].slice(0, maxPhotos));
+  // Shrinking runs in the background so the photo shows at once; publish()
+  // waits for any that are still being shrunk.
+  const shrinking = useRef(new Map()); // original uri → Promise<smaller photo>
+  function shrinkLater(photo) {
+    if (photo.shrunk || shrinking.current.has(photo.uri)) return;
+    const job = shrinkPhoto(photo);
+    shrinking.current.set(photo.uri, job);
+    job.then((small) => {
+      shrinking.current.delete(photo.uri);
+      setPhotos((p) => p.map((x) => (x.uri === photo.uri ? { ...small, label: x.label } : x)));
+    });
+  }
+  const ready = (p) => (p.shrunk ? p : (shrinking.current.get(p.uri) || shrinkPhoto(p)).then((small) => ({ ...small, label: p.label })));
+
+  const addPhotos = (list) => {
+    const room = Math.max(maxPhotos - photos.length, 0);
+    list.slice(0, room).forEach(shrinkLater);
+    setPhotos((p) => [...p, ...list].slice(0, maxPhotos));
+  };
   const removePhoto = (i) => setPhotos((p) => p.filter((_, k) => k !== i));
   const makeCover = (i) => setPhotos((p) => [p[i], ...p.filter((_, k) => k !== i)]);
   // A retaken photo keeps its place and its label (front stays front).
-  const replacePhoto = (i, shot) => setPhotos((p) => p.map((old, k) => (k === i ? { ...shot, label: old.label ?? shot.label } : old)));
+  const replacePhoto = (i, shot) => {
+    shrinkLater(shot);
+    setPhotos((p) => p.map((old, k) => (k === i ? { ...shot, label: old.label ?? shot.label } : old)));
+  };
 
   const set = (name) => (value) => setForm((f) => ({ ...f, [name]: name === 'priceCordobas' ? value.replace(/\D/g, '') : value }));
 
@@ -100,7 +123,7 @@ export function useNewItemViewModel() {
       // iPhone library photos may be HEIC, which the server cannot read: ask iOS for a JPEG.
       preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
-    if (!result.canceled && result.assets?.length) addPhotos(result.assets.map((a) => ({ uri: a.uri, mimeType: a.mimeType || 'image/jpeg', label: null })));
+    if (!result.canceled && result.assets?.length) addPhotos(result.assets.map((a) => ({ uri: a.uri, width: a.width, height: a.height, mimeType: a.mimeType || 'image/jpeg', label: null })));
     return 'ok';
   }
 
@@ -125,49 +148,34 @@ export function useNewItemViewModel() {
     draftId.current = newDraftId();
   }
 
-  // → { status: 'published', item } | { status: 'queued' } | null (form incomplete)
+  // → { status: 'queued', label } | null (form incomplete). Never waits for
+  // the upload: the queue sends it in the background (see SyncProvider).
   async function publish() {
     if (busy || !validate()) return null;
     setBusy(true);
     const fields = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, String(v).trim()]));
     if (!fields.condition) delete fields.condition;
-    const [cover, ...extras] = photos;
-    const extraLabels = extras.map((p) => p.label || '').join(',');
     if (costMode === 'piece' && parseAmount(cost) !== null) fields.costCordobas = String(parseAmount(cost));
     if (costMode === 'bale' && purchaseId) fields.purchaseId = purchaseId;
     const clientRequestId = draftId.current;
-    let reason = online ? null : 'offline';
+    const label = `Publicar ${fields.garment} ${fields.brand}`.trim();
     try {
-      if (online) {
-        const data = createForm();
-        data.append('photo', photoPart(cover.uri, 'prenda.jpg', cover.mimeType));
-        extras.forEach((p, i) => data.append('photos', photoPart(p.uri, `prenda-${i + 2}.jpg`, p.mimeType)));
-        if (extras.length) data.append('photoLabels', extraLabels);
-        Object.entries(fields).forEach(([k, v]) => data.append(k, v));
-        data.append('clientRequestId', clientRequestId);
-        data.append('publishInstagram', String(igAvailable && publishIg));
-        try {
-          const { item } = await api.createItem(data);
-          haptics.success();
-          await rememberLast();
-          reset();
-          refresh();
-          return { status: 'published', item };
-        } catch (err) {
-          if (!isNetworkError(err)) throw err; // a real error: the draft stays on screen
-          reason = err.reason; // no answer: fall through and queue it
-        }
-      }
+      const small = await Promise.all(photos.map(ready));
       // Camera files live in a cache the OS may clear: copy each one first.
       const kept = [];
-      for (const [i, p] of photos.entries()) {
+      for (const [i, p] of small.entries()) {
         kept.push({ path: await keepPhotoForLater(p.uri, i ? `${clientRequestId}-${i}` : clientRequestId), mimeType: p.mimeType, label: p.label || null });
       }
-      await queue('createItem', { fields, photos: kept, clientRequestId }, `Publicar ${fields.garment} ${fields.brand}`.trim());
+      // Instagram only while the owner is watching: if the upload waits for a
+      // signal for more than a few minutes, it is published without the post.
+      const instagramUntil = igAvailable && publishIg ? Date.now() + 10 * 60 * 1000 : null;
+      await queue('createItem', { fields, photos: kept, clientRequestId, instagramUntil, title: [fields.garment, fields.brand].filter(Boolean).join(' '), price: fields.priceCordobas }, label);
       haptics.success();
       await rememberLast();
       reset();
-      return { status: 'queued', reason: reason || 'offline' };
+      refresh();
+      flush(); // not awaited: the owner keeps photographing the next piece
+      return { status: 'queued', label, online };
     } finally {
       setBusy(false);
     }
@@ -194,6 +202,7 @@ export function useNewItemViewModel() {
     publishIg,
     setPublishIg,
     publish,
+    reset,
     price: Number(form.priceCordobas) || 0,
     costMode,
     setCostMode,

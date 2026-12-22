@@ -6,7 +6,7 @@
 //   - bundles, fonts, icons (/app/_expo/, /app/assets/, /app/icons/): cache
 //     first; their names change with every build;
 //   - /api/ and anything else: never touched (always live).
-const CACHE = 'avari-app-v2';
+const CACHE = 'avari-app-v3';
 
 // On install, keep the page shell and the bundles it loads, so the very next
 // open works without signal even if the first visit was short.

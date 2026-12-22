@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>Avari</title>
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#6c1316" />
@@ -13,10 +13,12 @@
     <link rel="manifest" href="/app/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png" />
     <style id="expo-reset">
-      html, body { height: 100%; background: #6c1316; }
+      html, body { height: 100%; background: #6c1316; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      input, textarea, select { font-size: max(16px, 1em); }
       body { overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
       #root { display: flex; height: 100%; flex: 1; background: #faf7f2; }
     </style>
+    <script src="/app/no-zoom.js"></script>
     <script src="/app/register-sw.js" defer></script>
   </head>
   <body>

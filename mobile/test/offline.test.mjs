@@ -93,6 +93,26 @@ describe('outbox sync', () => {
     return storage;
   };
 
+  test('garments queued while a flush runs go out in the same flush, and onStart names each one', async () => {
+    const storage = await setup(['createItem']);
+    const seen = [];
+    const started = [];
+    let added = false;
+    const execute = async (a) => {
+      seen.push(a.id);
+      if (!added) {
+        added = true; // the owner publishes the next piece while the first uploads
+        await new Promise((r) => setTimeout(r, 2));
+        await storage.enqueue({ id: 'later', kind: 'createItem', payload: {} });
+      }
+    };
+    const r = await createSync({ storage, execute, isNetworkError: () => false, onStart: (a) => started.push(a?.id ?? null) }).flush();
+    assert.deepEqual(seen, ['a0', 'later']);
+    assert.deepEqual(started, ['a0', 'later', null]);
+    assert.equal(r.sent, 2);
+    assert.equal(r.left, 0);
+  });
+
   test('replays in order and empties the queue', async () => {
     const storage = await setup(['confirmOrder', 'sell', 'cancelOrder']);
     const seen = [];

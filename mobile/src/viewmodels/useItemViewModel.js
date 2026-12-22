@@ -11,6 +11,7 @@ import { useSync } from './SyncProvider';
 import { useResource } from './useResource';
 import { photoPart } from '../lib/photoPart';
 import { createForm } from '../lib/form';
+import { shrinkPhoto } from '../lib/shrinkPhoto';
 
 
 export function useItemViewModel(id) {
@@ -57,7 +58,8 @@ export function useItemViewModel(id) {
   // Uploads one by one: a dropped signal halfway keeps the ones already sent.
   async function uploadPhotos(list) {
     let item_ = null;
-    for (const p of list) {
+    for (const original of list) {
+      const p = await shrinkPhoto(original); // ~300 KB instead of 3–5 MB
       const data = createForm();
       data.append('photo', photoPart(p.uri, 'prenda.jpg', p.mimeType));
       if (p.label) data.append('label', p.label);
@@ -91,7 +93,7 @@ export function useItemViewModel(id) {
         preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
       });
       if (r.canceled || !r.assets?.length) return 'cancelled';
-      await online_('photos', () => uploadPhotos(r.assets.map((a) => ({ uri: a.uri, mimeType: a.mimeType }))));
+      await online_('photos', () => uploadPhotos(r.assets.map((a) => ({ uri: a.uri, width: a.width, height: a.height, mimeType: a.mimeType }))));
       return 'ok';
     },
     removePhoto: (photoId) => online_('photos', () => api.removePhoto(item.id, photoId)),
@@ -100,8 +102,9 @@ export function useItemViewModel(id) {
     replacePhoto: (old, shot, wasCover) =>
       online_('photos', async () => {
         const before = new Set(photos.map((p) => p.id));
+        const small = await shrinkPhoto(shot);
         const data = createForm();
-        data.append('photo', photoPart(shot.uri, 'prenda.jpg', shot.mimeType));
+        data.append('photo', photoPart(small.uri, 'prenda.jpg', small.mimeType));
         if (old.label || shot.label) data.append('label', old.label || shot.label);
         let { item: next } = await api.addPhoto(item.id, data);
         const added = next.photos.find((p) => !before.has(p.id));

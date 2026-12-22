@@ -12,12 +12,23 @@
 // Replays are safe: state changes are idempotent on the server or return a
 // 4xx, and new garments carry a clientRequestId so a retried upload never
 // creates a duplicate.
-export function createSync({ storage, execute, isNetworkError }) {
+//
+// The pending list is read again after every action, so garments queued while
+// the flush is running (the owner keeps publishing) go out in the same flush.
+// onStart(action | null) tells the app which action is being sent right now.
+export function createSync({ storage, execute, isNetworkError, onStart = () => {} }) {
   let running = null;
+
+  async function next(tried) {
+    return (await storage.pending()).find((a) => !tried.has(a.id)) || null;
+  }
 
   async function flushOnce() {
     const report = { sent: 0, rejected: [], stoppedBy: null };
-    for (const action of await storage.pending()) {
+    const tried = new Set(); // never loop on an action whose removal failed
+    for (let action = await next(tried); action; action = await next(tried)) {
+      tried.add(action.id);
+      onStart(action);
       try {
         await execute(action);
         await storage.done(action.id);
@@ -43,6 +54,7 @@ export function createSync({ storage, execute, isNetworkError }) {
         break;
       }
     }
+    onStart(null);
     report.left = (await storage.pending()).length;
     return report;
   }

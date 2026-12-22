@@ -72,7 +72,9 @@ export function SyncStrip() {
   if (!pending.length && online) return null;
   const n = pending.length;
   let text;
-  if (syncing) text = `Enviando ${n} cambio${n === 1 ? '' : 's'}…`;
+  const garments = pending.filter((a) => a.kind === 'createItem').length;
+  const what = garments === n ? `${n} prenda${n === 1 ? '' : 's'}` : `${n} cambio${n === 1 ? '' : 's'}`;
+  if (syncing) text = garments === n ? `Subiendo ${what}… dejá la app abierta` : `Enviando ${what}…`;
   else if (!online) text = n ? `Sin conexión · ${n} cambio${n === 1 ? '' : 's'} se enviará${n === 1 ? '' : 'n'} al volver la señal` : 'Sin conexión · trabajando con datos guardados';
   else text = `${n} cambio${n === 1 ? '' : 's'} pendiente${n === 1 ? '' : 's'}`;
   return (
