@@ -9,6 +9,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { keepPhotoForLater } from '../data/actions';
+import { api } from '../lib/api';
 import { openLocalStore } from '../data/localStore';
 import { haptics } from '../lib/haptics';
 import { parseAmount } from '../lib/money';
@@ -18,6 +19,7 @@ import { usePurchasesViewModel } from './usePurchasesViewModel';
 import { useSync } from './SyncProvider';
 import { shrinkPhoto } from '../lib/shrinkPhoto';
 
+// Until the first summary arrives (the owner's own lists replace these).
 export const GARMENTS = ['Camisa', 'Camiseta', 'Blusa', 'Pantalón', 'Short', 'Vestido', 'Falda', 'Chaqueta', 'Sudadera', 'Zapatos'];
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const EMPTY = { garment: '', brand: '', size: '', color: '', category: '', priceCordobas: '', notes: '', condition: '' };
@@ -44,6 +46,42 @@ export function useNewItemViewModel() {
   const { purchases } = usePurchasesViewModel();
   const igAvailable = Boolean(summary?.instagramConfigured) && online;
   const maxPhotos = summary?.maxPhotos || 6;
+
+  // His lists ("Mis listas"): what the form offers, and the default of each
+  // one, which comes already chosen in every new garment.
+  const lists = summary?.lists;
+  const options = {
+    category: (lists?.category || (summary?.categories || []).map((c) => ({ id: c.key, label: c.label, isDefault: false }))),
+    garment: lists?.garment || GARMENTS.map((g) => ({ id: g, label: g, isDefault: false })),
+    brand: lists?.brand || [],
+    color: lists?.color || [],
+  };
+  const defaultsApplied = useRef(false);
+  useEffect(() => {
+    if (!lists || defaultsApplied.current) return;
+    defaultsApplied.current = true;
+    const pick = (list) => list.find((o) => o.isDefault);
+    setForm((f) => ({
+      ...f,
+      category: f.category || pick(lists.category)?.id || '',
+      garment: f.garment || pick(lists.garment)?.label || '',
+      brand: f.brand || pick(lists.brand)?.label || '',
+      color: f.color || pick(lists.color)?.label || '',
+    }));
+  }, [lists, form]);
+
+  // "＋ Agregar" in a picker: chosen at once; saved to his list when online
+  // (offline it joins the list when the garment is published).
+  async function addOption(list, label) {
+    if (list !== 'category') setForm((f) => ({ ...f, [list]: label }));
+    if (!online) {
+      if (list === 'category') throw new Error('Para crear una categoría nueva necesitás conexión.');
+      return;
+    }
+    const { id } = await api.addListOption(list, label);
+    if (list === 'category') setForm((f) => ({ ...f, category: id }));
+    refresh();
+  }
 
   // The previous garment's fields live in the encrypted local store.
   useEffect(() => {
@@ -143,6 +181,7 @@ export function useNewItemViewModel() {
   function reset() {
     setPhotos([]);
     setForm(EMPTY);
+    defaultsApplied.current = false; // the next garment starts with the defaults again
     setMissing([]);
     setCost('');
     draftId.current = newDraftId();
@@ -198,6 +237,8 @@ export function useNewItemViewModel() {
     busy,
     online,
     categories: summary?.categories || [],
+    options,
+    addOption,
     igAvailable,
     publishIg,
     setPublishIg,

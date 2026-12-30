@@ -6,11 +6,12 @@ import { useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Alert } from '../../lib/alert';
 import { GuidedCamera } from '../../components/GuidedCamera';
+import { OptionPicker } from '../../components/OptionPicker';
 import { PhotoReview } from '../../components/PhotoReview';
 import { UploadQueue } from '../../components/UploadQueue';
 import { Button, Chip } from '../../components/ui';
 import { colors, type } from '../../lib/theme';
-import { GARMENTS, SIZES, useNewItemViewModel } from '../../viewmodels/useNewItemViewModel';
+import { SIZES, useNewItemViewModel } from '../../viewmodels/useNewItemViewModel';
 
 export default function NewItemScreen() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function NewItemScreen() {
   const [camera, setCamera] = useState(false);
   const [review, setReview] = useState(null); // index shown in the photo review, or null
   const [retake, setRetake] = useState(null); // index being shot again, or null
+  const [picker, setPicker] = useState(null); // 'category' | 'garment' | 'brand' | 'color' | null
 
   async function pickLibrary() {
     const r = await vm.pickFromLibrary();
@@ -165,19 +167,21 @@ export default function NewItemScreen() {
 
         <Text style={styles.label}>Categoría</Text>
         <View style={[styles.chips, err('category')]}>
-          {vm.categories.map((c) => (
-            <Chip key={c.key} label={c.label} selected={form.category === c.key} onPress={() => set('category')(c.key)} />
+          {vm.options.category.map((c) => (
+            <Chip key={c.id} label={c.label} selected={form.category === c.id} onPress={() => set('category')(c.id)} />
           ))}
-          {!vm.categories.length && <Text style={styles.footnote}>Conectate una vez para cargar las categorías.</Text>}
+          {vm.options.category.length > 0 && <Chip label="+ Nueva" icon="add" onPress={() => setPicker('category')} />}
+          {!vm.options.category.length && <Text style={styles.footnote}>Conectate una vez para cargar las categorías.</Text>}
         </View>
 
         <Text style={styles.label}>Prenda</Text>
-        <View style={styles.chips}>
-          {GARMENTS.map((g) => (
-            <Chip key={g} label={g} selected={form.garment === g} onPress={() => set('garment')(g)} />
+        <View style={[styles.chips, err('garment')]}>
+          {vm.options.garment.slice(0, 12).map((g) => (
+            <Chip key={g.id} label={g.label} selected={form.garment === g.label} onPress={() => set('garment')(g.label)} />
           ))}
+          {form.garment && !vm.options.garment.slice(0, 12).some((g) => g.label === form.garment) && <Chip label={form.garment} selected onPress={() => setPicker('garment')} />}
+          <Chip label={vm.options.garment.length > 12 ? 'Más…' : '+ Otra'} icon={vm.options.garment.length > 12 ? 'list' : 'add'} onPress={() => setPicker('garment')} />
         </View>
-        <TextInput style={[styles.input, err('garment')]} placeholder="Otra (ej.: Overol)" value={form.garment} onChangeText={set('garment')} maxLength={40} />
 
         <Text style={styles.label}>Talla</Text>
         <View style={styles.chips}>
@@ -190,13 +194,44 @@ export default function NewItemScreen() {
         <View style={styles.row}>
           <View style={styles.half}>
             <Text style={styles.label}>Marca</Text>
-            <TextInput style={styles.input} placeholder="Adidas" value={form.brand} onChangeText={set('brand')} maxLength={40} />
+            <Pressable style={styles.select} onPress={() => setPicker('brand')} accessibilityRole="button" accessibilityLabel={`Marca: ${form.brand || 'sin elegir'}. Tocá para cambiarla`}>
+              <Text style={[styles.selectText, !form.brand && styles.placeholder]} numberOfLines={1}>{form.brand || 'Elegir'}</Text>
+              <Ionicons name="chevron-down" size={18} color={colors.muted} />
+            </Pressable>
           </View>
           <View style={styles.half}>
             <Text style={styles.label}>Color</Text>
-            <TextInput style={styles.input} placeholder="Azul" value={form.color} onChangeText={set('color')} maxLength={30} />
+            <Pressable style={styles.select} onPress={() => setPicker('color')} accessibilityRole="button" accessibilityLabel={`Color: ${form.color || 'sin elegir'}. Tocá para cambiarlo`}>
+              <Text style={[styles.selectText, !form.color && styles.placeholder]} numberOfLines={1}>{form.color || 'Elegir'}</Text>
+              <Ionicons name="chevron-down" size={18} color={colors.muted} />
+            </Pressable>
           </View>
         </View>
+        <OptionPicker
+          visible={picker !== null}
+          title={{ category: 'Categoría', garment: 'Prenda', brand: 'Marca', color: 'Color' }[picker] || ''}
+          options={picker ? vm.options[picker] : []}
+          value={picker === 'category' ? form.category : picker ? form[picker] : ''}
+          valueKey={picker === 'category' ? 'id' : 'label'}
+          maxLength={picker === 'color' ? 30 : 40}
+          allowNone={picker === 'brand' || picker === 'color'}
+          noneLabel={picker === 'brand' ? 'Sin marca' : 'Sin color'}
+          onClose={() => setPicker(null)}
+          onPick={(o) => {
+            if (picker === 'category') set('category')(o.id);
+            else set(picker)(o ? o.label : '');
+            setPicker(null);
+          }}
+          onAdd={async (label) => {
+            const list = picker;
+            setPicker(null);
+            try {
+              await vm.addOption(list, label);
+            } catch (e) {
+              Alert.alert('No se pudo agregar', e.message);
+            }
+          }}
+        />
 
         <Text style={styles.label}>Estado</Text>
         <View style={styles.chips}>
@@ -272,6 +307,9 @@ export default function NewItemScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
+  select: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 10, paddingHorizontal: 12, minHeight: 48 },
+  selectText: { flex: 1, fontSize: 16, color: colors.ink },
+  placeholder: { color: colors.muted },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.ink, borderRadius: 12, padding: 12, marginBottom: 12 },
   toastText: { color: colors.paper, flex: 1, fontSize: 14, lineHeight: 19 },
   offline: { backgroundColor: '#efe8dc', borderRadius: 10, padding: 10, marginBottom: 12, color: colors.ink },

@@ -11,6 +11,7 @@ import { ownsExpense, ownsItem, ownsOrder, ownsPurchase } from '../middleware/ow
 import { limits } from '../middleware/security.js';
 import * as Expenses from '../repos/expenses.js';
 import * as Items from '../repos/items.js';
+import * as Lists from '../repos/lists.js';
 import * as Orders from '../repos/orders.js';
 import * as Purchases from '../repos/purchases.js';
 import { listCategories } from '../repos/reference.js';
@@ -122,7 +123,7 @@ const upload = multer({
 adminRouter.get('/summary', async (req, res) => {
   const storeId = req.user.storeId;
   await releaseExpired();
-  const [counts, pendingOrders] = await Promise.all([Items.countByStatus(storeId), Orders.countPending(storeId)]);
+  const [counts, pendingOrders, lists] = await Promise.all([Items.countByStatus(storeId), Orders.countPending(storeId), Lists.all(storeId)]);
   const byStatus = Object.fromEntries(ITEM_STATUS.map((s) => [s, 0]));
   counts.forEach((c) => (byStatus[c.status] = c.n));
   res.json({
@@ -133,7 +134,74 @@ adminRouter.get('/summary', async (req, res) => {
     categories: listCategories(),
     conditions: Object.entries(CONDITION_LABELS).map(([key, label]) => ({ key, label })),
     maxPhotos: Items.MAX_EXTRA_PHOTOS + 1,
+    // The owner's lists for the garment form, without the hidden options
+    // (the app caches this, so the form works offline too).
+    lists,
   });
+});
+
+// --- The owner's lists (categories, garments, brands, colors) ---------------
+
+function parseList(req) {
+  const list = req.params.list;
+  if (!Lists.LISTS.includes(list)) throw new HttpError(404, 'Esa lista no existe.');
+  return list;
+}
+
+function parseLabel(list, value, { required = true } = {}) {
+  if (value === undefined && !required) return undefined;
+  const label = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  if (!label) throw new HttpError(400, 'Escribí el nombre.', { fields: ['label'] });
+  if (label.length > Lists.maxLength(list)) throw new HttpError(400, `Máximo ${Lists.maxLength(list)} letras.`, { fields: ['label'] });
+  return label;
+}
+
+function listError(error) {
+  if (error.code === 'LIST_CONFLICT') return new HttpError(409, error.message);
+  if (error.code === '23505') return new HttpError(409, 'Ya hay otra opción con ese nombre.');
+  return error;
+}
+
+adminRouter.get('/lists', async (req, res) => {
+  res.json({ lists: await Lists.all(req.user.storeId, { includeArchived: true }) });
+});
+
+adminRouter.post('/lists/:list', async (req, res) => {
+  const list = parseList(req);
+  const label = parseLabel(list, req.body?.label);
+  let id;
+  try {
+    id = await Lists.add(req.user.storeId, list, label);
+  } catch (error) {
+    throw listError(error);
+  }
+  res.status(201).json({ id, lists: await Lists.all(req.user.storeId, { includeArchived: true }) });
+});
+
+adminRouter.patch('/lists/:list/:optionId', async (req, res) => {
+  const list = parseList(req);
+  const body = req.body || {};
+  const change = {};
+  if (body.label !== undefined) change.label = parseLabel(list, body.label);
+  for (const flag of ['isDefault', 'archived']) {
+    if (body[flag] === undefined) continue;
+    if (typeof body[flag] !== 'boolean') throw new HttpError(400, `${flag} tiene que ser true o false.`, { fields: [flag] });
+    change[flag] = body[flag];
+  }
+  if (body.move !== undefined) {
+    if (!['up', 'down'].includes(body.move)) throw new HttpError(400, 'move: up o down.', { fields: ['move'] });
+    change.move = body.move;
+  }
+  const id = String(req.params.optionId).slice(0, 40);
+  if (list !== 'category' && !/^[1-9][0-9]{0,9}$/.test(id)) throw new HttpError(404, 'Esa opción no existe.');
+  let found;
+  try {
+    found = await Lists.update(req.user.storeId, list, id, change);
+  } catch (error) {
+    throw listError(error);
+  }
+  if (!found) throw new HttpError(404, 'Esa opción no existe.');
+  res.json({ lists: await Lists.all(req.user.storeId, { includeArchived: true }) });
 });
 
 // --- Items ----------------------------------------------------------------
@@ -213,6 +281,10 @@ adminRouter.post('/items', itemUpload, async (req, res) => {
     throw error;
   }
 
+  // A new brand typed once is in the list from now on (best effort: the
+  // garment is already saved).
+  await Lists.remember(storeId, fields).catch(() => {});
+
   if (String(body.publishInstagram) === 'true' && instagramConfigured()) {
     item = await publishToInstagram(storeId, item.id, originOf(req));
   }
@@ -228,6 +300,7 @@ adminRouter.patch('/items/:id', async (req, res) => {
     });
   }
   const item = await Items.update(req.user.storeId, req.item.id, fields);
+  await Lists.remember(req.user.storeId, fields).catch(() => {});
   res.json({ item: adminItem(item, originOf(req)) });
 });
 

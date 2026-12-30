@@ -103,6 +103,10 @@ export const api = {
   refresh: () => request('/auth/refresh', { method: 'POST' }),
   changePassword: (currentPassword, newPassword) => request('/auth/password', { method: 'POST', json: { currentPassword, newPassword } }),
   summary: (signal) => request('/admin/summary', { signal }),
+  // The owner's lists for the garment form ("Mis listas").
+  lists: (signal) => request('/admin/lists', { signal }),
+  addListOption: (list, label) => request(`/admin/lists/${list}`, { method: 'POST', json: { label } }),
+  updateListOption: (list, id, change) => request(`/admin/lists/${list}/${encodeURIComponent(id)}`, { method: 'PATCH', json: change }),
   items: (status, signal) => request(`/admin/items${status ? `?status=${encodeURIComponent(status)}` : ''}`, { signal }),
   item: (id, signal) => request(`/admin/items/${encodeURIComponent(id)}`, { signal }),
   // Upload + Instagram can take a while on a slow connection.

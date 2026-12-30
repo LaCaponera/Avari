@@ -185,6 +185,15 @@ describe('contract', () => {
     expectContract('delete', '/api/admin/expenses/{id}', await h.admin('delete', `/api/admin/expenses/${exp.body.expense.id}`));
   });
 
+  test('owner lists responses match their schemas', async () => {
+    expectContract('get', '/api/admin/lists', await h.admin('get', '/api/admin/lists'));
+    const added = await h.admin('post', '/api/admin/lists/brand').send({ label: 'Contract Brand' });
+    expectContract('post', '/api/admin/lists/{list}', added);
+    expectContract('post', '/api/admin/lists/{list}', await h.admin('post', '/api/admin/lists/brand').send({ label: '' }));
+    expectContract('patch', '/api/admin/lists/{list}/{optionId}', await h.admin('patch', `/api/admin/lists/brand/${added.body.id}`).send({ isDefault: true }));
+    expectContract('patch', '/api/admin/lists/{list}/{optionId}', await h.admin('patch', '/api/admin/lists/brand/999999').send({ archived: true }));
+  });
+
   test('gallery responses match their schemas', async () => {
     const item = (await h.createItem({ condition: 'como_nueva' })).body.item;
     const added = await h.admin('post', `/api/admin/items/${item.id}/photos`).field('label', 'espalda').attach('photo', h.JPEG, 'b.jpg');

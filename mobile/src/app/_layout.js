@@ -71,6 +71,7 @@ function AuthGate() {
         <Stack.Screen name="expense/new" options={{ title: 'Nuevo gasto', presentation: 'modal' }} />
         <Stack.Screen name="finance/missing" options={{ title: 'Prendas sin costo' }} />
         <Stack.Screen name="account/password" options={{ title: 'Cambiar contraseña' }} />
+        <Stack.Screen name="account/lists" options={{ title: 'Mis listas' }} />
         <Stack.Screen name="+not-found" options={{ title: 'No encontrado' }} />
       </Stack>
     </>

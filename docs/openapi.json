@@ -632,6 +632,251 @@
         }
       }
     },
+    "/api/admin/lists": {
+      "get": {
+        "operationId": "adminLists",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "All the owner's lists, hidden options included (the \"Mis listas\" screen)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lists": {
+                      "$ref": "#/components/schemas/OwnerLists"
+                    }
+                  },
+                  "required": [
+                    "lists"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/lists/{list}": {
+      "post": {
+        "operationId": "adminAddListOption",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "category",
+                "garment",
+                "brand",
+                "color"
+              ]
+            }
+          }
+        ],
+        "summary": "Add an option (or bring back a hidden one with the same name)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "lists": {
+                      "$ref": "#/components/schemas/OwnerLists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "lists"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/lists/{list}/{optionId}": {
+      "patch": {
+        "operationId": "adminUpdateListOption",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "category",
+                "garment",
+                "brand",
+                "color"
+              ]
+            }
+          },
+          {
+            "name": "optionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          }
+        ],
+        "summary": "Rename (garments using the old words are renamed too; category keys never change), set as default, hide/restore, or move up/down",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
+                  "archived": {
+                    "type": "boolean"
+                  },
+                  "move": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lists": {
+                      "$ref": "#/components/schemas/OwnerLists"
+                    }
+                  },
+                  "required": [
+                    "lists"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/admin/items": {
       "get": {
         "operationId": "adminListItems",
@@ -4297,6 +4542,9 @@
           "maxPhotos": {
             "type": "integer",
             "minimum": 1
+          },
+          "lists": {
+            "$ref": "#/components/schemas/OwnerLists"
           }
         },
         "required": [
@@ -4306,7 +4554,8 @@
           "photoStorage",
           "categories",
           "conditions",
-          "maxPhotos"
+          "maxPhotos",
+          "lists"
         ],
         "additionalProperties": false
       },
@@ -4480,6 +4729,68 @@
             }
           }
         }
+      },
+      "ListOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Category key, or numeric id for garment/brand/color"
+          },
+          "label": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "isDefault",
+          "archived"
+        ],
+        "additionalProperties": false
+      },
+      "OwnerLists": {
+        "type": "object",
+        "description": "The owner's lists for the garment form (categories, garments, brands, colors). Each may have one default.",
+        "properties": {
+          "category": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListOption"
+            }
+          },
+          "garment": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListOption"
+            }
+          },
+          "brand": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListOption"
+            }
+          },
+          "color": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListOption"
+            }
+          }
+        },
+        "required": [
+          "category",
+          "garment",
+          "brand",
+          "color"
+        ],
+        "additionalProperties": false
       }
     },
     "responses": {

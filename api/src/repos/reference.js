@@ -1,4 +1,5 @@
-// Reference data loaded once at startup: the public store and the categories.
+// Reference data loaded at startup (and again when the owner edits his
+// categories): the public store and the categories.
 import { config } from '../config.js';
 import { db } from '../db/index.js';
 
@@ -9,7 +10,14 @@ export async function loadReferenceData() {
   const { rows } = await db().query('SELECT id, slug, name FROM stores WHERE slug = $1', [config.storeSlug]);
   if (!rows[0]) throw new Error(`Store "${config.storeSlug}" not found. Did the migrations run?`);
   store = rows[0];
-  categories = (await db().query('SELECT key, label FROM categories ORDER BY position, key')).rows;
+  // Hidden categories (archived_at) leave the website and the form, but their
+  // key and name still work for the garments already in them.
+  categories = (await db().query('SELECT key, label, is_default, archived_at FROM categories ORDER BY position, key')).rows.map((c) => ({
+    key: c.key,
+    label: c.label,
+    isDefault: Boolean(c.is_default),
+    archived: Boolean(c.archived_at),
+  }));
 }
 
 // The store the public website sells for.
@@ -18,8 +26,13 @@ export function publicStoreId() {
   return store.id;
 }
 
+// The categories the website and the garment form offer, in the owner's order.
 export function listCategories() {
-  return categories;
+  return categories.filter((c) => !c.archived).map(({ key, label }) => ({ key, label }));
+}
+
+export function defaultCategory() {
+  return categories.find((c) => c.isDefault && !c.archived)?.key || null;
 }
 
 export function categoryKeys() {
