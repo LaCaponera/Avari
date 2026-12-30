@@ -13,23 +13,34 @@ export function useFinanceViewModel() {
   // Website traffic for the same period ("Sitio web" card), also cached offline.
   const trafficFetcher = useCallback((signal) => api.traffic(range, signal), [range]);
   const traffic = useResource(`traffic:${range.from}:${range.to}`, trafficFetcher);
-  const { pending } = useSync();
+  // The capital card and the period's sales outside Avari, also cached offline.
+  const capitalFetcher = useCallback((signal) => api.capital(signal), []);
+  const capital = useResource('capital', capitalFetcher);
+  const outsideFetcher = useCallback((signal) => api.outsideSales(range, signal), [range]);
+  const outside = useResource(`outside:${range.from}:${range.to}`, outsideFetcher);
+  const { pending, perform } = useSync();
   const [refreshing, setRefreshing] = useState(false);
   const report = resource.data;
 
   async function refresh() {
     setRefreshing(true);
-    await Promise.all([resource.reload(), traffic.reload()]);
+    await Promise.all([resource.reload(), traffic.reload(), capital.reload(), outside.reload()]);
     setRefreshing(false);
   }
 
   // Money changes still in the outbox: the report does not include them yet.
-  const waiting = pending.filter((a) => ['createPurchase', 'createExpense', 'itemFinance', 'sell', 'confirmOrder', 'deleteExpense'].includes(a.kind)).length;
+  const waiting = pending.filter((a) => ['createPurchase', 'createExpense', 'itemFinance', 'sell', 'confirmOrder', 'deleteExpense', 'createOutsideSale', 'capitalMove'].includes(a.kind)).length;
 
   return {
     ...resource,
     report,
     traffic: traffic.data,
+    capital: capital.data,
+    outsideSales: outside.data?.sales || [],
+    deleteOutsideSale: async (id) => {
+      await perform('deleteOutsideSale', { saleId: id }, 'Borrar venta fuera', { offlineAllowed: false });
+      await Promise.all([resource.reload(), outside.reload(), capital.reload()]);
+    },
     periods: PERIODS.map((p) => ({ ...p, selected: p.key === periodKey })),
     setPeriod: setPeriodKey,
     range,

@@ -185,6 +185,23 @@ describe('contract', () => {
     expectContract('delete', '/api/admin/expenses/{id}', await h.admin('delete', `/api/admin/expenses/${exp.body.expense.id}`));
   });
 
+  test('outside sales and capital responses match their schemas', async () => {
+    expectContract('get', '/api/admin/capital', await h.admin('get', '/api/admin/capital'));
+    expectContract('post', '/api/admin/capital/moves', await h.admin('post', '/api/admin/capital/moves').send({ kind: 'in', amountCordobas: 5 }));
+    expectContract('post', '/api/admin/capital/moves', await h.admin('post', '/api/admin/capital/moves').send({ kind: 'start', amountCordobas: 1000, savedCordobas: 100 }));
+    const sale = await h.admin('post', '/api/admin/outside-sales').send({ description: 'Mercado', amountCordobas: 300, costCordobas: 100 });
+    expectContract('post', '/api/admin/outside-sales', sale);
+    expectContract('post', '/api/admin/outside-sales', await h.admin('post', '/api/admin/outside-sales').send({ description: '' }));
+    expectContract('get', '/api/admin/outside-sales', await h.admin('get', '/api/admin/outside-sales'));
+    const moved = await h.admin('post', '/api/admin/capital/moves').send({ kind: 'save', amountCordobas: 50, note: 'ahorro' });
+    expectContract('post', '/api/admin/capital/moves', moved);
+    expectContract('get', '/api/admin/capital', await h.admin('get', '/api/admin/capital'));
+    expectContract('delete', '/api/admin/capital/moves/{id}', await h.admin('delete', `/api/admin/capital/moves/${moved.body.movements[0].moveId}`));
+    expectContract('delete', '/api/admin/capital/moves/{id}', await h.admin('delete', '/api/admin/capital/moves/999999'));
+    expectContract('delete', '/api/admin/outside-sales/{id}', await h.admin('delete', `/api/admin/outside-sales/${sale.body.sale.id}`));
+    expectContract('delete', '/api/admin/outside-sales/{id}', await h.admin('delete', '/api/admin/outside-sales/999999'));
+  });
+
   test('owner lists responses match their schemas', async () => {
     expectContract('get', '/api/admin/lists', await h.admin('get', '/api/admin/lists'));
     const added = await h.admin('post', '/api/admin/lists/brand').send({ label: 'Contract Brand' });

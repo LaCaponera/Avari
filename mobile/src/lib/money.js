@@ -83,3 +83,16 @@ export function localDayOf(iso) {
   if (!iso) return null;
   return ymd(new Date(iso));
 }
+
+// Today and yesterday on the phone, and what the owner types as a date:
+// "15/1/2026", "15-01-26" → '2026-01-15' (null if it is not a real day).
+export const todayYmd = (now = new Date()) => ymd(now);
+export const yesterdayYmd = (now = new Date()) => ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+export function parseDayText(text) {
+  const m = String(text || '').trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
+  if (!m) return null;
+  const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const d = new Date(year, Number(m[2]) - 1, Number(m[1]));
+  if (d.getFullYear() !== year || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[1])) return null;
+  return ymd(d);
+}

@@ -12,6 +12,8 @@ import { limits } from '../middleware/security.js';
 import * as Expenses from '../repos/expenses.js';
 import * as Items from '../repos/items.js';
 import * as Lists from '../repos/lists.js';
+import * as Money from '../repos/money.js';
+import { loadCapital } from '../services/capital.js';
 import * as Orders from '../repos/orders.js';
 import * as Purchases from '../repos/purchases.js';
 import { listCategories } from '../repos/reference.js';
@@ -26,7 +28,9 @@ import {
   ORDER_STATUS,
   parseClientRequestId,
   parseDay,
+  parseCapitalMove,
   parseExpenseFields,
+  parseOutsideSaleFields,
   parseFinalPrice,
   parseItemFields,
   parseItemFinance,
@@ -516,6 +520,62 @@ adminRouter.post('/expenses', async (req, res) => {
 adminRouter.delete('/expenses/:id', async (req, res) => {
   await Expenses.remove(req.user.storeId, req.expense.id);
   res.status(204).end();
+});
+
+// --- Sales outside the website and the app ----------------------------------
+
+adminRouter.get('/outside-sales', async (req, res) => {
+  const range = { from: parseDay(req.query.from, { field: 'from' }), to: parseDay(req.query.to, { field: 'to' }) };
+  res.json({ sales: await Money.listSales(req.user.storeId, range) });
+});
+
+adminRouter.post('/outside-sales', async (req, res) => {
+  const storeId = req.user.storeId;
+  const clientRequestId = parseClientRequestId(req.body);
+  if (clientRequestId) {
+    const existing = await Money.findSaleByClientRequestId(storeId, clientRequestId);
+    if (existing) return res.status(200).json({ sale: existing, duplicate: true });
+  }
+  const sale = await Money.createSale(storeId, parseOutsideSaleFields(req.body || {}), clientRequestId);
+  res.status(201).json({ sale });
+});
+
+adminRouter.delete('/outside-sales/:id', async (req, res) => {
+  if (!(await Money.removeSale(req.user.storeId, parseId(req.params.id)))) throw new HttpError(404, 'Esa venta no existe.');
+  res.status(204).end();
+});
+
+// --- Capital: the store's money, and how it moves ---------------------------
+
+adminRouter.get('/capital', async (req, res) => {
+  res.json(await loadCapital(req.user.storeId));
+});
+
+adminRouter.post('/capital/moves', async (req, res) => {
+  const storeId = req.user.storeId;
+  const clientRequestId = parseClientRequestId(req.body);
+  if (clientRequestId && (await Money.findMoveByClientRequestId(storeId, clientRequestId))) {
+    return res.status(200).json({ ...(await loadCapital(storeId)), duplicate: true });
+  }
+  const f = parseCapitalMove(req.body || {});
+  const now = await loadCapital(storeId);
+  if (f.kind !== 'start' && !now.started) throw new HttpError(409, 'Primero decí con cuánto dinero arrancás.');
+  if (f.kind === 'unsave' && f.amountCordobas > now.savedCordobas) throw new HttpError(400, `En el ahorro hay C$${now.savedCordobas}.`, { fields: ['amountCordobas'] });
+  if (f.kind === 'count') {
+    // He counted the cash: record only the difference with what we calculated.
+    const diff = f.amountCordobas - now.availableCordobas;
+    if (diff === 0) return res.status(200).json({ ...now, unchanged: true });
+    f.kind = 'adjust';
+    f.amountCordobas = diff;
+    f.movedOn = null; // counted now: today
+  }
+  await Money.createMove(storeId, f, clientRequestId);
+  res.status(201).json(await loadCapital(storeId));
+});
+
+adminRouter.delete('/capital/moves/:id', async (req, res) => {
+  if (!(await Money.removeMove(req.user.storeId, parseId(req.params.id)))) throw new HttpError(404, 'Ese movimiento no existe.');
+  res.json(await loadCapital(req.user.storeId));
 });
 
 // --- Finance report ----------------------------------------------------------

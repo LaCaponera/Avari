@@ -1,10 +1,12 @@
 // "Finanzas": how much was sold, what it cost, what is left. View only:
 // useFinanceViewModel loads the report (cached for offline use).
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { BarList, MonthBars, Progress } from '../../components/charts';
 import { StateBanner } from '../../components/status';
 import { Button, Chip } from '../../components/ui';
+import { Alert } from '../../lib/alert';
 import { cordobas, dayLabel, percent } from '../../lib/money';
 import { CHANNEL_LABELS, colors, fonts } from '../../lib/theme';
 import { useFinanceViewModel } from '../../viewmodels/useFinanceViewModel';
@@ -65,14 +67,24 @@ export default function FinanceScreen() {
             />
             <Kpi label="Invertido" value={cordobas(r.totals.invested.totalCordobas)} hint="Pacas, piezas y gastos" />
             <Kpi
-              label="Caja"
+              label="Flujo"
               value={cordobas(r.totals.cashFlowCordobas)}
               hint="Ventas − invertido"
               tone={r.totals.cashFlowCordobas >= 0 ? 'good' : 'bad'}
             />
           </View>
 
+          <CapitalCard c={vm.capital} onOpen={() => router.push('/capital')} />
+
+          <View style={styles.moneyActions}>
+            <Button title="+ Venta" icon="storefront-outline" variant="secondary" onPress={() => router.push('/sale/new')} style={{ flex: 1 }} />
+            <Button title="+ Gasto" icon="receipt-outline" variant="secondary" onPress={() => router.push('/expense/new')} style={{ flex: 1 }} />
+          </View>
+
           <View style={styles.breakdown}>
+            {r.totals.outsideCount > 0 && (
+              <Row label={`Ventas fuera de Avari (${r.totals.outsideCount})`} value={cordobas(r.totals.outsideSalesCordobas)} muted />
+            )}
             <Row label="Costo de lo vendido" value={cordobas(-r.totals.costOfSalesCordobas)} />
             <Row label="Gastos generales" value={cordobas(-r.totals.generalExpensesCordobas)} />
             <Row label="Descuentos y regateos" value={cordobas(r.totals.discountsCordobas)} muted />
@@ -96,6 +108,39 @@ export default function FinanceScreen() {
               <Section title="Últimos 12 meses">
                 <MonthBars months={r.months} />
               </Section>
+
+              {vm.outsideSales.length > 0 && (
+                <Section title="Ventas fuera de Avari">
+                  {vm.outsideSales.map((o) => (
+                    <View key={o.id} style={styles.outside}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.outsideName} numberOfLines={2}>
+                          {o.description}
+                        </Text>
+                        <Text style={styles.muted}>
+                          {dayLabel(o.soldOn)} · {cordobas(o.amountCordobas)}
+                          {o.costCordobas !== null ? ` − costo ${cordobas(o.costCordobas)}` : ''}
+                        </Text>
+                      </View>
+                      <Text style={[styles.outsideGross, { color: o.grossProfitCordobas >= 0 ? colors.available : colors.danger }]}>{cordobas(o.grossProfitCordobas)}</Text>
+                      <Pressable
+                        onPress={() =>
+                          Alert.alert('¿Borrar esta venta?', o.description, [
+                            { text: 'Cancelar', style: 'cancel' },
+                            { text: 'Borrar', style: 'destructive', onPress: () => vm.deleteOutsideSale(o.id).catch((e) => Alert.alert('No se pudo borrar', e.message)) },
+                          ])
+                        }
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Borrar ${o.description}`}
+                        style={{ padding: 6 }}
+                      >
+                        <Ionicons name="trash-outline" size={18} color={colors.muted} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </Section>
+              )}
 
               <Section
                 title="Pacas"
@@ -151,6 +196,30 @@ export default function FinanceScreen() {
   );
 }
 
+// "Capital": the store's cash at a glance; the full screen has the moves.
+function CapitalCard({ c, onOpen }) {
+  if (!c) return null;
+  return (
+    <Pressable style={styles.capital} onPress={onOpen} accessibilityRole="button" accessibilityHint="Abre tu capital">
+      <View style={{ flex: 1 }}>
+        <Text style={styles.capitalLabel}>Capital</Text>
+        {c.started ? (
+          <>
+            <Text style={styles.capitalValue}>{cordobas(c.availableCordobas)}</Text>
+            <Text style={styles.capitalHint}>
+              Disponible · ahorrado {cordobas(c.savedCordobas)} · este mes {c.month.netCordobas >= 0 ? '+' : ''}
+              {cordobas(c.month.netCordobas)}
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.capitalHint}>Decí con cuánta plata arrancás y mirá cómo sube con las ventas y baja con lo que invertís.</Text>
+        )}
+      </View>
+      <Ionicons name="chevron-forward" size={22} color={colors.brandInk} />
+    </Pressable>
+  );
+}
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // "Sitio web": is the website bringing people, do they write or reserve, and do
@@ -194,6 +263,14 @@ function Row({ label, value, muted }) {
 }
 
 const styles = StyleSheet.create({
+  capital: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brand, borderRadius: 16, padding: 16, marginTop: 14 },
+  capitalLabel: { color: colors.brandInk, opacity: 0.8, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  capitalValue: { color: colors.brandInk, fontSize: 28, fontWeight: '700', marginTop: 2 },
+  capitalHint: { color: colors.brandInk, opacity: 0.85, fontSize: 13, marginTop: 2, lineHeight: 18 },
+  moneyActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  outside: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  outsideName: { color: colors.ink, fontSize: 15 },
+  outsideGross: { fontWeight: '700' },
   content: { padding: 12, paddingBottom: 40, width: '100%', maxWidth: 1100, alignSelf: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
   waiting: { color: colors.reserved, fontWeight: '600', marginTop: 8 },

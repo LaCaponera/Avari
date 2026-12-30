@@ -20,6 +20,10 @@ export const executors = {
   updatePurchase: ({ purchaseId, fields }) => api.updatePurchase(purchaseId, fields),
   createExpense: ({ fields }) => api.createExpense(fields),
   deleteExpense: ({ expenseId }) => api.deleteExpense(expenseId),
+  createOutsideSale: ({ fields }) => api.createOutsideSale(fields),
+  capitalMove: ({ fields }) => api.capitalMove(fields),
+  undoCapitalMove: ({ moveId }) => api.undoCapitalMove(moveId),
+  deleteOutsideSale: ({ saleId }) => api.deleteOutsideSale(saleId),
   // Older outbox entries (before the gallery) carry one photoPath.
   createItem: async ({ fields, photos, photoPath, mimeType, clientRequestId, instagramUntil }) => {
     const list = photos?.length ? photos : [{ path: photoPath, mimeType, label: null }];

@@ -141,4 +141,11 @@ export const api = {
   deleteExpense: (id) => request(`/admin/expenses/${id}`, { method: 'DELETE' }),
   finance: (range, signal) => request(`/admin/finance?from=${range.from}&to=${range.to}`, { signal }),
   traffic: (range, signal) => request(`/admin/traffic?from=${range.from}&to=${range.to}`, { signal }),
+  // Sales outside Avari (or a past period summed up) and the store's capital.
+  outsideSales: (range, signal) => request(`/admin/outside-sales?from=${range.from}&to=${range.to}`, { signal }),
+  createOutsideSale: (fields) => request('/admin/outside-sales', { method: 'POST', json: fields }),
+  deleteOutsideSale: (id) => request(`/admin/outside-sales/${id}`, { method: 'DELETE' }),
+  capital: (signal) => request('/admin/capital', { signal }),
+  capitalMove: (fields) => request('/admin/capital/moves', { method: 'POST', json: fields }),
+  undoCapitalMove: (id) => request(`/admin/capital/moves/${id}`, { method: 'DELETE' }),
 };

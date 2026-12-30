@@ -16,6 +16,9 @@
 //                          yet, each missing piece counts at the average
 //                          price, so early uploads don't carry the whole bale.
 //   Gastos generales     expenses without a bale, paid in the period.
+//   Ventas fuera         sales made outside the website and the app (or a past
+//                        period summed up): their amount counts as Venta and
+//                        their cost as Costo de lo vendido, on their day.
 //   Ganancia (profit)    Venta − Costo de lo vendido − Gastos generales.
 //   Invertido            cash spent in the period: bales bought + own costs of
 //                        garments added (not in a bale) + all expenses.
@@ -92,7 +95,7 @@ export function allocateCosts(items, purchases, expenses) {
 
 // --- The report ------------------------------------------------------------
 
-export function computeFinance({ items, purchases, expenses }, period, { offsetMinutes = STORE_UTC_OFFSET_MINUTES } = {}) {
+export function computeFinance({ items, purchases, expenses, outsideSales = [] }, period, { offsetMinutes = STORE_UTC_OFFSET_MINUTES } = {}) {
   const { unitCost, lots } = allocateCosts(items, purchases, expenses);
   const day = (t) => localDay(t, offsetMinutes);
   const finalPrice = (it) => it.soldPriceCordobas ?? it.priceCordobas;
@@ -100,6 +103,8 @@ export function computeFinance({ items, purchases, expenses }, period, { offsetM
   const sold = items.filter((it) => it.status === 'sold' && it.soldAt);
   const soldInPeriod = sold.filter((it) => inRange(day(it.soldAt), period));
   const generalExpenses = (range) => expenses.filter((e) => !e.purchaseId && inRange(e.spentOn, range));
+  // Sales made outside the website and the app (or a past period summed up).
+  const outsideIn = (range) => outsideSales.filter((o) => inRange(o.soldOn, range));
 
   function summarize(list, range) {
     let revenue = 0;
@@ -116,6 +121,13 @@ export function computeFinance({ items, purchases, expenses }, period, { offsetM
       days += (new Date(it.soldAt) - new Date(it.createdAt)) / DAY_MS;
     }
     const overhead = range ? generalExpenses(range).reduce((s, e) => s + e.amountCordobas, 0) : 0;
+    // Outside sales count in a period's totals (not in the groups by category,
+    // size or brand: they have none).
+    const outside = range ? outsideIn(range) : [];
+    const outsideRevenue = outside.reduce((s, o) => s + o.amountCordobas, 0);
+    const outsideCost = outside.reduce((s, o) => s + (o.costCordobas ?? 0), 0);
+    revenue += outsideRevenue;
+    cost += outsideCost;
     const profit = revenue - cost - overhead;
     return {
       revenueCordobas: round(revenue),
@@ -124,10 +136,13 @@ export function computeFinance({ items, purchases, expenses }, period, { offsetM
       profitCordobas: round(profit),
       marginPct: pct(profit, revenue),
       soldCount: list.length,
-      averageSaleCordobas: list.length ? round(revenue / list.length) : null,
+      averageSaleCordobas: list.length ? round((revenue - outsideRevenue) / list.length) : null,
       averageDaysToSell: list.length ? Math.round((days / list.length) * 10) / 10 : null,
       discountsCordobas: round(discount),
       soldWithoutCost: unknownCost,
+      outsideSalesCordobas: round(outsideRevenue),
+      outsideCostCordobas: round(outsideCost),
+      outsideCount: outside.length,
     };
   }
 
@@ -233,7 +248,7 @@ export function computeFinance({ items, purchases, expenses }, period, { offsetM
 // --- Loading one store's rows ---------------------------------------------
 
 export async function loadFinanceData(storeId) {
-  const [items, purchases, expenses] = await Promise.all([
+  const [items, purchases, expenses, outside] = await Promise.all([
     db().query(
       `SELECT i.id, i.ref, i.garment, i.brand, i.size, i.category_key, i.price_cordobas, i.cost_cordobas, i.purchase_id,
               i.status, i.sale_channel, i.sold_at, i.sold_price_cordobas, i.created_at, i.archived_at,
@@ -243,13 +258,18 @@ export async function loadFinanceData(storeId) {
       [storeId],
     ),
     db().query(
-      `SELECT id, name, supplier, to_char(purchased_on, 'YYYY-MM-DD') AS purchased_on, cost_cordobas, piece_count
+      `SELECT id, name, supplier, to_char(purchased_on, 'YYYY-MM-DD') AS purchased_on, cost_cordobas, piece_count, created_at
          FROM purchases WHERE store_id = $1`,
       [storeId],
     ),
     db().query(
-      `SELECT id, purchase_id, amount_cordobas, to_char(spent_on, 'YYYY-MM-DD') AS spent_on
+      `SELECT id, purchase_id, kind, note, amount_cordobas, to_char(spent_on, 'YYYY-MM-DD') AS spent_on, created_at
          FROM expenses WHERE store_id = $1`,
+      [storeId],
+    ),
+    db().query(
+      `SELECT id, description, amount_cordobas, cost_cordobas, to_char(sold_on, 'YYYY-MM-DD') AS sold_on, created_at
+         FROM outside_sales WHERE store_id = $1`,
       [storeId],
     ),
   ]);
@@ -279,8 +299,25 @@ export async function loadFinanceData(storeId) {
       purchasedOn: r.purchased_on,
       costCordobas: r.cost_cordobas,
       pieceCount: r.piece_count ?? null,
+      createdAt: r.created_at,
     })),
-    expenses: expenses.rows.map((r) => ({ id: r.id, purchaseId: r.purchase_id ?? null, amountCordobas: r.amount_cordobas, spentOn: r.spent_on })),
+    expenses: expenses.rows.map((r) => ({
+      id: r.id,
+      purchaseId: r.purchase_id ?? null,
+      kind: r.kind,
+      note: r.note,
+      amountCordobas: r.amount_cordobas,
+      spentOn: r.spent_on,
+      createdAt: r.created_at,
+    })),
+    outsideSales: outside.rows.map((r) => ({
+      id: r.id,
+      description: r.description,
+      amountCordobas: r.amount_cordobas,
+      costCordobas: r.cost_cordobas ?? null,
+      soldOn: r.sold_on,
+      createdAt: r.created_at,
+    })),
   };
 }
 

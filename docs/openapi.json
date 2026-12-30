@@ -2589,6 +2589,343 @@
         }
       }
     },
+    "/api/admin/outside-sales": {
+      "get": {
+        "operationId": "adminOutsideSales",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "summary": "Sales outside Avari (optionally of a period)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sales": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OutsideSale"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sales"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "adminCreateOutsideSale",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Record a sale made outside the website and the app, or a past period summed up (amount, cost, day). Idempotent with clientRequestId.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutsideSaleFields"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sale": {
+                      "$ref": "#/components/schemas/OutsideSale"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sale"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Duplicate retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sale": {
+                      "$ref": "#/components/schemas/OutsideSale"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sale"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/outside-sales/{id}": {
+      "delete": {
+        "operationId": "adminDeleteOutsideSale",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            }
+          }
+        ],
+        "summary": "Delete an outside sale",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/capital": {
+      "get": {
+        "operationId": "adminCapital",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "The store's cash and savings and how they moved",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capital"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/capital/moves": {
+      "post": {
+        "operationId": "adminCreateCapitalMove",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Start the capital, put money in, take it out, move to/from savings, or say how much was counted",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapitalMove"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capital"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Duplicate retry, or the count matched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capital"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/admin/capital/moves/{id}": {
+      "delete": {
+        "operationId": "adminDeleteCapitalMove",
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            }
+          }
+        ],
+        "summary": "Undo a manual capital move",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capital"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/admin/finance": {
       "get": {
         "operationId": "adminFinance",
@@ -4235,6 +4572,15 @@
               },
               "cashFlowCordobas": {
                 "type": "integer"
+              },
+              "outsideSalesCordobas": {
+                "type": "integer"
+              },
+              "outsideCostCordobas": {
+                "type": "integer"
+              },
+              "outsideCount": {
+                "type": "integer"
               }
             },
             "required": [
@@ -4249,7 +4595,10 @@
               "discountsCordobas",
               "soldWithoutCost",
               "invested",
-              "cashFlowCordobas"
+              "cashFlowCordobas",
+              "outsideSalesCordobas",
+              "outsideCostCordobas",
+              "outsideCount"
             ],
             "additionalProperties": false
           },
@@ -4789,6 +5138,276 @@
           "garment",
           "brand",
           "color"
+        ],
+        "additionalProperties": false
+      },
+      "OutsideSale": {
+        "type": "object",
+        "description": "A sale made outside the website and the app, or a past period summed up",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amountCordobas": {
+            "type": "integer"
+          },
+          "costCordobas": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "grossProfitCordobas": {
+            "type": "integer"
+          },
+          "soldOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "amountCordobas",
+          "costCordobas",
+          "grossProfitCordobas",
+          "soldOn",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "OutsideSaleFields": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "amountCordobas": {
+            "type": "integer"
+          },
+          "costCordobas": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "soldOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "clientRequestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "amountCordobas"
+        ],
+        "additionalProperties": false
+      },
+      "Capital": {
+        "type": "object",
+        "description": "The store's cash and savings: started by hand, then moved by sales, bales, costs, expenses and manual moves",
+        "properties": {
+          "started": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "day": {
+                "type": "string",
+                "format": "date"
+              },
+              "amountCordobas": {
+                "type": "integer"
+              },
+              "savedCordobas": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "day",
+              "amountCordobas",
+              "savedCordobas"
+            ],
+            "additionalProperties": false
+          },
+          "availableCordobas": {
+            "type": "integer"
+          },
+          "savedCordobas": {
+            "type": "integer"
+          },
+          "totalCordobas": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "string"
+              },
+              "inCordobas": {
+                "type": "integer"
+              },
+              "outCordobas": {
+                "type": "integer"
+              },
+              "netCordobas": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "month",
+              "inCordobas",
+              "outCordobas",
+              "netCordobas"
+            ],
+            "additionalProperties": false
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "availableCordobas": {
+                  "type": "integer"
+                },
+                "savedCordobas": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "day",
+                "availableCordobas",
+                "savedCordobas"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "movements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "sale",
+                    "piece",
+                    "outside",
+                    "bale",
+                    "expense",
+                    "in",
+                    "out",
+                    "save",
+                    "unsave",
+                    "adjust"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "amountCordobas": {
+                  "type": "integer"
+                },
+                "savedChangeCordobas": {
+                  "type": "integer"
+                },
+                "balanceCordobas": {
+                  "type": "integer"
+                },
+                "moveId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "day",
+                "kind",
+                "label",
+                "amountCordobas",
+                "savedChangeCordobas",
+                "balanceCordobas",
+                "moveId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "unchanged": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "started"
+        ],
+        "additionalProperties": false
+      },
+      "CapitalMove": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "start",
+              "in",
+              "out",
+              "save",
+              "unsave",
+              "count"
+            ],
+            "description": "count = \"I counted the cash\": stored as an adjustment for the difference"
+          },
+          "amountCordobas": {
+            "type": "integer"
+          },
+          "savedCordobas": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "start only"
+          },
+          "movedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "clientRequestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "amountCordobas"
         ],
         "additionalProperties": false
       }

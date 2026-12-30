@@ -16,6 +16,8 @@ let itemA;
 let orderIdA;
 let baleA;
 let expenseA;
+let outsideSaleA;
+let capitalMoveA;
 let storeB;
 let h;
 
@@ -28,6 +30,9 @@ before(async () => {
   orderIdA = (await h.admin('get', '/api/admin/orders')).body.orders[0].id;
   baleA = (await h.admin('post', '/api/admin/purchases').send({ name: 'Paca de A', costCordobas: 5000 })).body.purchase;
   expenseA = (await h.admin('post', '/api/admin/expenses').send({ kind: 'transporte', amountCordobas: 300, purchaseId: baleA.id })).body.expense;
+  outsideSaleA = (await h.admin('post', '/api/admin/outside-sales').send({ description: 'Venta de A', amountCordobas: 900 })).body.sale;
+  await h.admin('post', '/api/admin/capital/moves').send({ kind: 'start', amountCordobas: 5000 });
+  capitalMoveA = (await h.admin('post', '/api/admin/capital/moves').send({ kind: 'in', amountCordobas: 100 })).body.movements[0];
   await h.admin('patch', `/api/admin/items/${itemA.id}/finance`).send({ purchaseId: baleA.id, costCordobas: 123 });
 
   // A second store with its own owner: the attacker in the BOLA tests.
@@ -96,7 +101,7 @@ describe('API1 Broken Object Level Authorization (BOLA / IDOR)', () => {
     // Driven by the contract, so a new route that forgets the ownership
     // middleware fails here without anyone writing a new test.
     const spec = JSON.parse(readFileSync(new URL('../../docs/openapi.json', import.meta.url), 'utf8'));
-    const victim = { items: itemA.id, orders: orderIdA, purchases: baleA.id, expenses: expenseA.id };
+    const victim = { items: itemA.id, orders: orderIdA, purchases: baleA.id, expenses: expenseA.id, 'outside-sales': outsideSaleA.id, capital: capitalMoveA.moveId };
     let checked = 0;
     for (const [path, ops] of Object.entries(spec.paths)) {
       if (!path.startsWith('/api/admin/') || !path.includes('{id}')) continue;

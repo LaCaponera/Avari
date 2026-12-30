@@ -252,3 +252,35 @@ export function parseClientRequestId(body) {
   scalar(v);
   return typeof v === 'string' && /^[\w-]{6,64}$/.test(v) ? v : null;
 }
+
+// A sale made outside the website and the app (or a past period summed up).
+export function parseOutsideSaleFields(body) {
+  const description = str(body.description).replace(/\s+/g, ' ');
+  if (!description) throw new HttpError(400, 'Escribí qué vendiste.', { fields: ['description'] });
+  if (description.length > 120) throw new HttpError(400, 'La descripción es muy larga (máximo 120).', { fields: ['description'] });
+  return {
+    description,
+    amountCordobas: parseCordobas(body.amountCordobas, { field: 'amountCordobas', min: 1 }),
+    costCordobas: body.costCordobas === undefined ? null : parseCordobas(body.costCordobas, { field: 'costCordobas', allowNull: true }),
+    soldOn: parseDay(body.soldOn, { field: 'soldOn' }),
+  };
+}
+
+export const CAPITAL_KINDS = ['start', 'in', 'out', 'save', 'unsave', 'count'];
+
+// A capital move. 'count' = "I counted the cash": the server turns it into an
+// adjustment for the difference.
+export function parseCapitalMove(body) {
+  const kind = str(body.kind);
+  if (!CAPITAL_KINDS.includes(kind)) throw new HttpError(400, 'Tipo de movimiento inválido.', { fields: ['kind'] });
+  const note = str(body.note);
+  if (note.length > 200) throw new HttpError(400, 'La nota es muy larga.', { fields: ['note'] });
+  const min = kind === 'start' || kind === 'count' ? 0 : 1;
+  return {
+    kind,
+    amountCordobas: parseCordobas(body.amountCordobas, { field: 'amountCordobas', min }),
+    savedCordobas: kind === 'start' && body.savedCordobas !== undefined ? parseCordobas(body.savedCordobas, { field: 'savedCordobas', allowNull: true }) : null,
+    movedOn: parseDay(body.movedOn, { field: 'movedOn' }),
+    note,
+  };
+}

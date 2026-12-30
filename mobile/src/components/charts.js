@@ -36,6 +36,38 @@ export function MonthBars({ months, height = 120 }) {
   );
 }
 
+// The cash day by day (capital): one thin bar per day, scaled between the
+// lowest and highest balance so small changes still show.
+export function BalanceBars({ points, height = 110 }) {
+  if (!points?.length) return null;
+  const values = points.map((p) => p.availableCordobas);
+  const hi = Math.max(...values);
+  const lo = Math.min(0, ...values) < 0 ? Math.min(...values) : Math.min(...values) * 0.8;
+  const span = Math.max(1, hi - lo);
+  const first = points[0];
+  const last = points[points.length - 1];
+  return (
+    <View accessible accessibilityLabel={`Caja: de ${cordobas(first.availableCordobas)} el ${dayShort(first.day)} a ${cordobas(last.availableCordobas)} hoy.`}>
+      <View style={[styles.balance, { height }]}>
+        {/* Few days yet: empty room on the left so one day is not one huge bar. */}
+        {Array.from({ length: Math.max(0, 14 - points.length) }, (_, i) => (
+          <View key={`empty-${i}`} style={styles.balanceCol} />
+        ))}
+        {points.map((p) => (
+          <View key={p.day} style={styles.balanceCol}>
+            <View style={[styles.balanceBar, p.availableCordobas < 0 && styles.loss, { height: Math.max(2, ((p.availableCordobas - lo) / span) * height) }]} />
+          </View>
+        ))}
+      </View>
+      <View style={styles.balanceLabels}>
+        <Text style={styles.balanceLabel}>{dayShort(first.day)}</Text>
+        <Text style={styles.balanceLabel}>hoy</Text>
+      </View>
+    </View>
+  );
+}
+const dayShort = (ymd) => `${Number(ymd.slice(8, 10))} ${monthShort(ymd.slice(0, 7))}`;
+
 // Horizontal bars for "what sells": category, size, channel, brand.
 export function BarList({ groups, labels = {}, limit = 6 }) {
   const shown = groups.slice(0, limit);
@@ -72,6 +104,11 @@ export function Progress({ value, color = colors.brand }) {
 }
 
 const styles = StyleSheet.create({
+  balance: { flexDirection: 'row', alignItems: 'flex-end', gap: 1 },
+  balanceCol: { flex: 1, justifyContent: 'flex-end' },
+  balanceBar: { backgroundColor: colors.brand, borderTopLeftRadius: 2, borderTopRightRadius: 2, opacity: 0.85 },
+  balanceLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  balanceLabel: { fontSize: 11, color: colors.muted },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   col: { flex: 1, justifyContent: 'flex-end', height: '100%' },
   revenue: { backgroundColor: '#cfd9d5', borderTopLeftRadius: 4, borderTopRightRadius: 4, justifyContent: 'flex-end', minHeight: 2 },
